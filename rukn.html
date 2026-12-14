@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رُكن RUKN خريطة المسجد الحرام</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@700&family=Readex+Pro:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, clear, trustworthy; a working prototype for a hackathon jury.
+IDEA: the official guidance map redrawn as a clean top-down plan, with a separate layer of trial occupancy circles.
+PICTURE: the plan itself, large: Kaaba and Mataf at the centre, Mas'a east, the two expansions, plazas, gates and key services.
+COLOUR and TYPE: white ground, quiet greys, deep green #0F5B45 brand, green #3FA66B available, red #D04A3F crowded. Readex Pro + Tajawal.
+LAYOUT: header with search and floor bar; map is the stage; details panel at the side (bottom sheet on phones).
+*/
+:root{color-scheme:light;--bg:#fff;--ink:#18201c;--mute:#5d6762;--line:#e3e7e5;--card:#fff;--brand:#0F5B45;--ok:#3FA66B;--busy:#D04A3F}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Tajawal,"Readex Pro",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.app{display:grid;grid-template-rows:auto 1fr;height:100dvh}
+header{display:flex;align-items:center;gap:14px;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:8px;flex:none}
+.brand b{font:700 38px/1.15 "Aref Ruqaa",serif;color:var(--brand);padding:0 2px 4px;text-shadow:0 1px 0 #fff}
+.brand span{border-inline-start:1.5px solid #cfd6d2;padding-inline-start:9px}
+.brand span{font:600 12px "Readex Pro";color:var(--mute);letter-spacing:.05em}
+.floors{display:flex;gap:4px;background:#F1F3F2;border-radius:12px;padding:4px;flex:none}
+.floors button{border:0;background:none;border-radius:9px;min-height:36px;padding:0 12px;font:500 14px "Readex Pro";color:var(--mute)}
+.floors button[aria-pressed=true]{background:#fff;color:var(--brand);box-shadow:0 1px 3px #0002}
+.floors button[data-off]{opacity:.55}
+.ask{flex:1 1 320px;display:flex;gap:6px;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:3px;padding-inline-start:12px;align-items:center}
+.ask:focus-within{border-color:var(--brand)}
+.ask input{flex:1;border:0;background:none;font-size:16px;padding:7px 0;outline:none}
+.ask button{background:var(--brand);color:#fff;border:0;border-radius:9px;min-height:38px;padding:0 14px;font:600 14px "Readex Pro"}
+.tag{flex:none;font-size:13px;color:var(--mute);border:1px dashed #b9bebb;border-radius:8px;padding:4px 10px}
+main{display:grid;grid-template-columns:360px minmax(0,1fr);min-height:0}
+aside{order:-1;border-inline-end:1px solid var(--line);overflow-y:auto;background:#fff;display:flex;flex-direction:column}
+.stage{position:relative;min-height:0;background:#fff;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#map.drag{cursor:grabbing}
+.layers{position:absolute;top:10px;inset-inline:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.chip{flex:none;display:flex;align-items:center;gap:7px;min-height:38px;padding:0 12px 0 8px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:14px;box-shadow:0 1px 3px #0001}
+.chip i{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff}
+.chip i svg{width:14px;height:14px}
+.chip[aria-pressed=false]{opacity:.5}
+.chip small{color:var(--mute);font-size:12px}
+.legend{position:absolute;bottom:12px;inset-inline-start:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 2px 8px #0002;max-width:min(330px,calc(100% - 80px))}
+.legend ul{list-style:none;margin:0 0 6px;padding:0;display:flex;gap:4px 14px;flex-wrap:wrap}
+.legend li{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.dot{width:14px;height:14px;border-radius:50%;border:2.5px solid;flex:none}
+.legend p{margin:0;color:var(--mute);line-height:1.45}
+.zoom{position:absolute;bottom:12px;inset-inline-end:12px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font:600 20px "Readex Pro";box-shadow:0 1px 3px #0002}
+.note-off{position:absolute;inset:0;display:none;place-items:center;background:#ffffffd9;text-align:center;padding:24px}
+.note-off.on{display:grid}
+.note-off div{max-width:420px;border:1px solid var(--line);background:#fff;border-radius:14px;padding:20px;box-shadow:0 6px 20px #0001}
+.note-off h3{margin:0 0 6px;font:600 18px "Readex Pro"}
+.answer{position:absolute;top:58px;inset-inline-start:10px;width:min(430px,calc(100% - 20px));background:#fff;border:1px solid var(--line);border-inline-start:4px solid var(--brand);border-radius:12px;padding:12px 14px;box-shadow:0 6px 20px #0002;font-size:15px;display:none}
+.answer.on{display:block}
+.answer{max-height:max(260px,calc(100% - 330px));overflow:auto}
+.ait{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}.ait th,.ait td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}.ait th{font:600 11.5px "Readex Pro";color:var(--mute)}.ait tr.best td{background:#3FA66B18;font-weight:600}
+.sd{display:inline-block;width:9px;height:9px;border-radius:50%;margin-inline-end:4px;vertical-align:middle}
+.why{margin-top:7px;font-size:13px;background:#F2F7F4;border-radius:8px;padding:6px 8px}.why b{font:600 12px "Readex Pro";color:var(--brand);display:block;margin-bottom:2px}
+.slg{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px}.slg li{display:flex;align-items:center;gap:6px}.slg i{width:12px;height:12px;border-radius:50%;display:inline-block}.slg .pd{display:inline-flex;gap:2px}.slg .pd b{width:8px;height:8px;border-radius:50%;border:1px solid #2a2a2a;display:inline-block}.snote{margin:-4px 0 0!important}
+.upd{font-size:12px;color:var(--brand);font-weight:600}
+.alog{display:flex;flex-direction:column;gap:4px;margin-bottom:4px}.alog p{margin:0;font-size:12.5px;color:var(--mute)}.alog p.la{border-bottom:1px dashed var(--line);padding-bottom:4px}
+.alog p.lq,.uq{width:fit-content;max-width:85%;margin-inline-start:auto!important;background:#E8F1EC;color:var(--brand);border-radius:10px;padding:3px 10px;font-weight:600}.uq{margin:2px 0 6px!important;font-size:13.5px}.uq:empty{display:none}
+.achips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.achips:empty{display:none}.achips button{border:1px solid #9cc4b5;background:#fff;color:var(--brand);border-radius:999px;padding:5px 10px;font-size:12.5px;cursor:pointer;min-height:30px}.achips button:hover{border-color:var(--brand)}
+.answer h4{margin:0 0 4px;font:600 13px "Readex Pro";color:var(--brand)}
+.answer p{margin:0}.answer .m{margin-top:4px;color:var(--mute);font-size:13px}
+.answer .x{position:absolute;top:6px;inset-inline-end:6px;width:32px;height:32px;border:0;background:none;color:var(--mute);font-size:18px}
+.grab{display:none}
+.pb{padding:18px;display:flex;flex-direction:column;gap:14px}
+.pb h2{margin:0;font:600 20px/1.25 "Readex Pro"}
+.ph{display:flex;align-items:center;gap:12px}
+.badge{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:700 19px "Readex Pro";border:3px solid;flex:none}
+.ph p{margin:2px 0 0;color:var(--mute);font-size:14px}
+.ph .x{margin-inline-start:auto;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:none;font-size:18px;color:var(--mute);flex:none}
+.row{display:flex;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:1px solid var(--line);font-size:15px}
+.row>span:first-child{color:var(--mute)}.row b{font-weight:600;text-align:end}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;color:#fff;font:500 14px "Readex Pro"}
+.basis{display:inline-block;font-size:12.5px;border-radius:6px;padding:2px 8px;border:1px solid}
+.basis.ref{color:var(--brand);border-color:#9cc4b5;background:#eef6f2}
+.basis.prop{color:#8a5a00;border-color:#e3c98d;background:#fdf7ea}
+.basis.unk{color:#6b5f5f;border-color:#d6cfcf;background:#f6f3f3}
+.meter{position:relative;height:12px;border-radius:9px;background:#EEF0EF;overflow:hidden}
+.meter i{display:block;height:100%}
+.meter s{position:absolute;top:0;bottom:0;width:2px;background:#fff;inset-inline-start:80%}
+.sl{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.sl input{width:100%;accent-color:var(--brand);height:30px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.list button{width:100%;display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:none;border-radius:10px;padding:7px 10px;min-height:44px;text-align:start}
+.list button:hover{border-color:var(--brand)}
+.list .l{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 13px "Readex Pro";border:2.5px solid;flex:none}
+.list em{font-style:normal;margin-inline-start:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+.btn{min-height:42px;padding:0 14px;border-radius:10px;border:1.5px solid var(--brand);background:none;color:var(--brand);font:500 14px "Readex Pro"}
+.btn.p{background:var(--brand);color:#fff}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.small{font-size:13px;color:var(--mute);margin:0;line-height:1.5}
+h3{margin:0;font:600 15px "Readex Pro"}
+details summary{cursor:pointer;font:600 15px "Readex Pro";min-height:30px}
+details ul{margin:6px 0 0;padding-inline-start:18px;font-size:14px;color:var(--mute);display:grid;gap:3px}
+svg text{font-family:"Readex Pro",sans-serif}
+.hit{cursor:pointer}
+@keyframes pulse{0%{r:12;opacity:.5}100%{r:34;opacity:0}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none;opacity:.25}}
+#occ circle,.lab circle,#det circle{transition:fill .9s ease,stroke .9s ease,r .9s ease}
+#det,#occ{transition:opacity .35s ease}
+#secs polygon,#secs path{transition:fill .9s ease}
+#mons .mr{transition:opacity 1.2s ease}
+.pdot{display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid #222;margin-inline-end:2px;vertical-align:middle}
+.meter i{transition:width .9s ease,background .9s ease}.pill{transition:background .9s ease,color .9s}
+.list .l{transition:border-color .9s,color .9s}
+.sim{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:#F7FAF8}
+.simtop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live{display:flex;align-items:center;gap:7px;font:600 13px "Readex Pro";color:var(--brand)}
+.live i,.ld{width:9px;height:9px;border-radius:50%;background:var(--ok);flex:none;animation:blink 2s ease-in-out infinite}
+.live.paused{color:var(--mute)}.live.paused i{background:#B9BEBB;animation:none}
+@keyframes blink{50%{opacity:.3}}
+.clock{font:700 22px/1 "Readex Pro";color:var(--ink);margin-inline-start:auto}
+.sim .acts .btn{min-height:36px;padding:0 10px;font-size:13px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.stat span{display:block;font-size:12.5px;color:var(--mute)}.stat b{font:700 17px "Readex Pro"}
+.stat.w{grid-column:1/-1}
+.mix{display:flex;height:9px;border-radius:6px;overflow:hidden;background:#EEF0EF;margin:6px 0 4px}.mix i{transition:width .9s ease}
+.mixl{display:flex;gap:12px;font-size:12.5px;color:var(--mute)}.mixl span{display:flex;align-items:center;gap:5px}.mixl span::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
+.insight{border-inline-start:3px solid var(--brand);background:#F2F7F4;border-radius:8px;padding:8px 10px;font-size:14px;margin:0}
+.insight b{font:600 12.5px "Readex Pro";color:var(--brand);display:block}
+.qs{display:flex;flex-wrap:wrap;gap:6px}.qs button{border:1px solid #9cc4b5;background:#fff;color:var(--brand);border-radius:999px;padding:5px 11px;font-size:13px;min-height:34px}
+.list .nm{display:grid;line-height:1.3}.list .nm small{font-size:12px;color:var(--mute)}
+.lt{display:flex;align-items:center;gap:7px;font:600 12.5px "Readex Pro";color:var(--brand);margin-bottom:2px}
+.lu{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);margin-bottom:6px}
+.mini{border:1px solid #9cc4b5;background:#fff;color:var(--brand);border-radius:999px;padding:2px 10px;font:500 12px "Readex Pro";min-height:28px;margin-inline-start:auto}
+.flash{animation:fl 1s ease-out}@keyframes fl{0%{background:#D7EEDF}100%{background:transparent}}
+.chart{border:1px solid var(--line);border-radius:10px;padding:8px 10px 6px}.chart span{display:block;font-size:12.5px;color:var(--mute)}
+.chart svg{width:100%;height:auto;display:block;margin-top:4px}
+.cx{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);direction:ltr}
+.pin-note{font-size:13px;color:#8a5a00;background:#fdf7ea;border:1px solid #e3c98d;border-radius:8px;padding:6px 10px;margin:0;display:flex;gap:8px;align-items:center;justify-content:space-between}
+@media (prefers-reduced-motion:reduce){#occ circle,.lab circle,.meter i,.mix i{transition:none}.live i,.ld{animation:none}.flash{animation:none}}
+@media (max-width:860px){
+ header{gap:8px;padding:8px 12px}
+ .tag{display:none}
+ .ask{order:3;flex-basis:100%}
+ .floors{margin-inline-start:auto}
+ .floors button{padding:0 9px;font-size:13px}
+ .brand b{font-size:32px}
+ main{grid-template-columns:1fr}
+ aside{position:fixed;inset-inline:0;bottom:0;max-height:52dvh;border:0;border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 24px #0003;transform:translateY(calc(100% - 56px));transition:transform .25s ease;z-index:5}
+ aside.open{transform:none}
+ .grab{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 16px;border:0;width:100%;text-align:start;font:500 15px "Readex Pro";flex:none;position:sticky;top:0;background:#fff;z-index:1}
+ .grab::before{content:"";width:36px;height:4px;border-radius:4px;background:#c9cecb;position:absolute;top:6px;left:50%;margin-left:-18px}
+ .grab em{margin-inline-start:auto;font-style:normal;color:var(--mute);font-size:13px}
+ .stage{margin-bottom:56px}
+ .legend{bottom:10px;padding:8px 10px;font-size:12px;max-width:calc(100% - 72px)}
+ .legend p{display:none}
+ .zoom{bottom:10px}.zoom button{width:40px;height:40px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand"><b>رُكن</b><span>RUKN</span></div>
+  <div class="floors" id="floors" role="group" aria-label="اختيار الدور"></div>
+  <form class="ask" id="askf" role="search"><input id="q" type="search" placeholder="RUKN AI: أنا في صحن المطاف، ما أفضل بوابة للخروج؟" aria-label="سؤال لمساعد رُكن" autocomplete="off"><button type="submit">ابحث</button></form>
+  <div class="tag">نموذج أولي</div>
+</header>
+<main>
+  <div class="stage">
+    <svg id="map" role="img" aria-label="خريطة تفاعلية من الأعلى للمسجد الحرام مقسمة إلى قطاعات"></svg>
+    <div class="layers" id="layers" aria-label="إظهار وإخفاء الطبقات"></div>
+    <div class="answer" id="answer" aria-live="polite"><button class="x" id="ansx" aria-label="إغلاق">✕</button><h4>RUKN AI · مساعد رُكن</h4><div class="alog" id="alog"></div><p class="uq" id="auq"></p><div id="anst"></div><p class="m" id="ansm"></p><div class="achips" id="asug"></div></div>
+    <div class="zoom"><button id="zin" aria-label="تكبير">+</button><button id="zout" aria-label="تصغير">−</button><button id="zfit" aria-label="عرض الخريطة كاملة" style="font-size:15px">⤢</button></div>
+    <div class="note-off" id="off"><div><h3 id="offh"></h3><p class="small" id="offp"></p><div class="acts" style="justify-content:center;margin-top:12px"><button class="btn p" data-floor="G">العودة للدور الأرضي</button></div></div></div>
+  </div>
+  <aside id="panel" aria-label="التفاصيل"></aside>
+</main>
+</div>
+
+<!-- ============ DATA (kept apart from the drawing; edit here) ============
+ Coordinates are in the frame of the GPH ground-floor guidance map (1438H), map units, not metres.
+ basis: ref = boundary/location taken from a reference; prop = proposed trial split; approx = position approximate.
+-->
+<script type="application/json" id="rukn-data">
+{
+ "floors":[
+  {"id":"G","name":"الدور الأرضي","available":true,"ref":"دليل الإرشاد المكاني للدور الأرضي (الرئاسة العامة، ١٤٣٨هـ) ومخطط توسعة المطاف للدور الأرضي"},
+  {"id":"1","name":"الدور الأول","available":true,"ref":"مخطط توسعة المطاف للدور الأول، وخريطة خدمات الدور العلوي والسطح (الرئاسة العامة)"},
+  {"id":"R","name":"السطح","available":true,"schematic":true,"ref":"مخطط تخطيطي تجريبي: لا يتوفر لدينا مخطط مرجعي للسطح، والتوزيع مبسط ومستقل لإثبات الفكرة"},
+  {"id":"B","name":"القبو","available":true,"schematic":true,"ref":"مخطط تخطيطي تجريبي: لا يتوفر لدينا مخطط مرجعي للقبو، والتوزيع مبسط ومستقل لإثبات الفكرة"}
+ ],
+ "sectors":[
+  {"id":"A","floors":["G"],"name":"صحن المطاف","basis":"ref","shape":"mataf","c":[862,858],"r":42,"cap":20000},
+  {"id":"B","floors":["G","1"],"name":"توسعة المطاف","note":"الحرم القائم ومنطقة الطواف ومصليات التوسعة حول الصحن","basis":"ref","shape":"ring","c":[792,642],"r":38,"cap":40000},
+  {"id":"C","floors":["G","1"],"name":"توسعة الملك فهد","basis":"ref","poly":[[700,723],[617,798],[592,832],[592,890],[617,940],[667,990],[717,1015],[767,1007],[800,965]],"c":[690,900],"r":52,"cap":25000},
+  {"id":"D","floors":["G","1"],"name":"المسعى","note":"من الصفا إلى المروة","basis":"ref","poly":[[956,402],[1040,402],[1080,888],[1050,906],[1012,896],[1004,573]],"c":[1030,560],"r":36,"cap":30000},
+  {"id":"E","floors":["G","1"],"name":"توسعة الملك عبدالله","basis":"ref","poly":[[446,648],[500,490],[575,415],[675,365],[767,336],[883,319],[940,319],[940,552],[883,548],[800,561],[733,607],[690,700],[675,723],[450,673]],"c":[700,470],"r":70,"cap":90000},
+  {"id":"F","floors":["G"],"name":"الساحة الشمالية","basis":"prop","poly":[[330,430],[440,360],[510,305],[580,270],[700,195],[800,195],[905,300],[883,319],[767,336],[675,365],[575,415],[500,490],[420,470]],"c":[650,270],"r":44,"cap":30000},
+  {"id":"G","floors":["G"],"name":"الساحة الغربية","basis":"prop","poly":[[330,430],[420,470],[500,490],[446,648],[450,673],[675,723],[700,723],[617,798],[592,832],[592,890],[617,940],[667,990],[600,1050],[520,1080],[440,1095],[400,1000],[372,880],[352,700],[334,560]],"c":[470,830],"r":50,"cap":35000},
+  {"id":"H","floors":["G"],"name":"الساحة الجنوبية","basis":"prop","poly":[[667,990],[717,1015],[767,1007],[800,965],[833,977],[883,973],[933,952],[960,1000],[940,1075],[860,1105],[760,1115],[640,1108],[560,1090],[600,1050]],"c":[800,1060],"r":38,"cap":20000},
+  {"id":"I","floors":["G"],"name":"الساحة الشرقية","basis":"prop","poly":[[1042,402],[1080,335],[1150,305],[1250,335],[1300,450],[1330,560],[1240,585],[1160,615],[1110,685],[1090,760],[1080,888]],"c":[1200,470],"r":50,"cap":30000}
+,
+  {"id":"RA","l":"A","floors":["R"],"name":"سطح توسعة المطاف (الجزء الشمالي)","basis":"schem","band":[130,205,-180,0],"r":40,"cap":15000},
+  {"id":"RB","l":"B","floors":["R"],"name":"سطح توسعة المطاف (الجزء الجنوبي)","basis":"schem","band":[130,205,0,180],"r":40,"cap":15000},
+  {"id":"RC","l":"C","floors":["R"],"name":"سطح توسعة الملك فهد","basis":"schem","rect":[530,890,165,140],"r":44,"cap":12000},
+  {"id":"RD","l":"D","floors":["R"],"name":"سطح المسعى","basis":"schem","rect":[1100,430,52,470],"r":30,"cap":14000},
+  {"id":"RE","l":"E","floors":["R"],"name":"سطح توسعة الملك عبدالله","basis":"schem","fan":[270,440,-172,-82],"r":56,"cap":40000},
+  {"id":"QA","l":"A","floors":["B"],"name":"القبو الشمالي","basis":"schem","band":[130,215,-132,-48],"r":32,"cap":6000},
+  {"id":"QB","l":"B","floors":["B"],"name":"القبو الشرقي","basis":"schem","band":[130,215,-42,42],"r":32,"cap":6000},
+  {"id":"QC","l":"C","floors":["B"],"name":"القبو الجنوبي","basis":"schem","band":[130,215,48,132],"r":32,"cap":6000},
+  {"id":"QD","l":"D","floors":["B"],"name":"القبو الغربي","basis":"schem","band":[130,215,138,222],"r":32,"cap":6000}
+ ],
+ "occupancy":{"source":"simulation"},
+ "simulation":{
+  "label":"بيانات محاكاة تجريبية (أرقام خيالية واقعية)، وليست من كاميرات أو مصدر رسمي",
+  "timezone":"Asia/Riyadh",
+  "thresholds":{"mid":80,"busy":101,"rule":"أخضر: العدد ضمن السعة الاستيعابية أو يساويها. أحمر: العدد تجاوز السعة. لا يوجد لون أصفر."},
+  "prayers":[{"n":"الفجر","t":"05:30","w":0.85},{"n":"الظهر","t":"12:17","w":0.8},{"n":"العصر","t":"15:18","w":0.75},{"n":"المغرب","t":"17:40","w":1},{"n":"العشاء","t":"19:10","w":0.95}],
+  "prayerNote":"أوقات صلاة تقريبية لمكة المكرمة في هذا الموسم، للمحاكاة فقط. صلاة الجمعة تُحاكى بتوافد مبكر وذروة أعلى.",
+  "model":"نسبة الإشغال = أساس القطاع + وزن الصلاة × منحنى التوافد حول كل صلاة + وزن العمرة × موجة الطواف اليومية + تذبذب ناعم خاص بكل قطاع. يتجدد كل ٥ ثوانٍ بتغير تدريجي له زخم (يرتفع في قطاعات وينخفض في أخرى)، مع موازنة تمنع أن يكون الدور كله أخضر أو كله أحمر في الوقت نفسه.",
+  "fields":"[الأساس، وزن الصلاة، وزن العمرة، تأخر بالدقائق، بذرة التذبذب]",
+  "zones":{
+   "G":{"A":[0.45,0.4,0.35,0,11],"B":[0.3,0.5,0.3,0,12],"C":[0.2,0.65,0.05,5,13],"D":[0.2,0.15,0.55,60,14],"E":[0.12,0.75,0.04,8,15],"F":[0.05,0.72,0.03,15,16],"G":[0.08,0.85,0.03,12,17],"H":[0.15,0.8,0.1,10,18],"I":[0.06,0.6,0.08,14,19]},
+   "1":{"B":[0.28,0.5,0.25,0,21],"C":[0.15,0.6,0,6,22],"D":[0.22,0.12,0.5,60,23],"E":[0.08,0.62,0,10,24]},
+   "R":{"RA":[0.2,0.45,0.35,0,31],"RB":[0.22,0.42,0.38,20,32],"RC":[0.08,0.6,0,8,33],"RD":[0.18,0.1,0.5,75,34],"RE":[0.05,0.7,0,12,35]},
+   "B":{"QA":[0.1,0.45,0.05,0,41],"QB":[0.06,0.38,0,5,42],"QC":[0.12,0.5,0.04,5,43],"QD":[0.09,0.55,0,10,44]}
+  }
+ },
+ "agents":{
+  "note":"محاكاة برمجية تجريبية توضيحية: ٥٥٠ شخصًا افتراضيًا في الدور الأرضي من أصل ١٠٠٠ في الأدوار الأربعة، يدخل أشخاص ويخرج آخرون ويبقى عدد الدور ثابتًا، وعدد الدوائر السوداء يساوي عدد البيضاء دائمًا (يدخلون ويخرجون أزواجًا). أنماط الحركة: طواف دائري عكس عقارب الساعة حول الكعبة، وسعي ذهابًا وإيابًا داخل ممر المسعى، ومشي مع توقفات في التوسعات والساحات، ودخول وخروج من المداخل. ليست تمثيلًا دقيقًا لحركة الزوار. عدد الأشخاص في كل قطاع يُحسب لحظيًا من مواقع النقاط داخل حدوده، ويُقارن بسعة تجريبية مصغرة. ليست تتبعًا لأشخاص حقيقيين ولا اتصالًا بكاميرات المسجد الحرام.",
+  "max":560,"min":500,"floors":{"G":550,"1":250,"R":120,"B":80},
+  "capsF":{"1":{"B":50,"C":45,"D":40,"E":85},"R":{"RA":22,"RB":22,"RC":22,"RD":20,"RE":30},"B":{"QA":18,"QB":18,"QC":18,"QD":18}},
+  "floorsNote":"توزيع تجريبي للعرض فقط: ١٠٠٠ شخص افتراضي (الأرضي ٥٥٠، الأول ٢٥٠، السطح ١٢٠، القبو ٨٠)، وليست أرقامًا حقيقية عن المسجد الحرام. السعات في capsF تجريبية أيضًا.",
+  "caps":{"A":45,"B":45,"C":50,"D":38,"E":100,"F":50,"G":120,"H":10,"I":20},
+  "monitors":{"r":30,"cap":6,"note":"دوائر رصد الكثافة: كل دائرة تعدّ الأشخاص الافتراضيين داخل نصف قطرها، وتصبح حمراء عندما يتجاوز العدد حدها (أكثر من ٦ أشخاص). مواقعها نقاط تجمع تجريبية.",
+   "step":{"E":105,"C":90,"B":78,"A":72,"D":64,"F":105,"G":105,"H":95,"I":100},"count":{"E":5,"C":3,"B":4,"A":2,"D":2,"F":3,"G":3,"H":3,"I":2}},
+  "capsNote":"سعات تجريبية مصغرة لشرح الفكرة فقط، وليست السعات الحقيقية للمسجد الحرام. تُعدَّل من caps في هذا الملف أو من RUKN.setCapacity",
+  "capsTable":"A صحن المطاف ٤٥، B توسعة المطاف ٤٥، C توسعة الملك فهد ٥٠، D المسعى ٣٨ (لم يُحدد في الجدول فبقي كما كان)، E توسعة الملك عبدالله ١٠٠، F الساحة الشمالية ٥٠، G الساحة الغربية ١٢٠، H الساحة الجنوبية ١٠، I الساحة الشرقية ٢٠"
+ },
+ "detail":{
+  "note":"دوائر تفصيلية تجريبية داخل القطاعات الكبيرة، تظهر عند التكبير. مواقعها مولدة تلقائيًا على شبكة منتظمة داخل حدود القطاع، وقيمها مشتقة من إشغال القطاع المحاكى بحيث يقارب متوسطها نسبة القطاع.",
+  "spread":28,
+  "sectors":{
+   "1":{"B":{"step":50},"C":{"step":54},"D":{"step":40},"E":{"step":64}},
+   "R":{"RA":{"step":40},"RB":{"step":40},"RE":{"step":48}}
+  }
+ },
+ "gates":[
+  {"id":"g1","floor":"G","name":"باب الملك عبدالعزيز","num":"1","numStatus":"ref","x":823,"y":973,"pos":"ref","src":"دليل الإرشاد للدور الأرضي، ولوحة الباب، وقائمة أبواب المسجد الحرام"},
+  {"id":"g79","floor":"G","name":"باب الملك فهد","num":"79","numStatus":"ref","x":615,"y":942,"pos":"ref","src":"دليل الإرشاد للدور الأرضي، والخريطة الملونة، وقائمة الأبواب"},
+  {"id":"gF","floor":"G","name":"باب الفتح","num":"45","numStatus":"check","x":942,"y":597,"pos":"ref","src":"الموقع من دليل الإرشاد؛ الرقم من قائمة أبواب قديمة ويحتاج تحققًا"},
+  {"id":"gU","floor":"G","name":"باب العمرة","num":"62","numStatus":"check","x":690,"y":733,"pos":"ref","src":"الموقع من دليل الإرشاد؛ الرقم من قائمة أبواب قديمة ويحتاج تحققًا"},
+  {"id":"gS","floor":"G","name":"باب السلام","num":"24","numStatus":"check","x":1062,"y":672,"pos":"ref","src":"الموقع من دليل الإرشاد؛ الرقم من قائمة أبواب قديمة ويحتاج تحققًا"},
+  {"id":"gA","floor":"G","name":"باب الملك عبدالله","num":null,"numStatus":"none","x":612,"y":394,"pos":"ref","src":"الموقع من دليل الإرشاد؛ الرقم غير موجود في المراجع المتاحة"}
+ ],
+ "facilities":[
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":775,"y":252},
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":705,"y":328},
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":560,"y":348},
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":410,"y":524},
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":412,"y":631},
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":737,"y":1057},
+  {"t":"wc","floor":"G","n":"مجمع دورات مياه ووضوء","x":1204,"y":498},
+  {"t":"med","floor":"G","n":"الهلال الأحمر","x":475,"y":782},
+  {"t":"med","floor":"G","n":"الهلال الأحمر","x":1154,"y":467},
+  {"t":"med","floor":"G","n":"مركز صحي","x":898,"y":1165},
+  {"t":"elev","floor":"G","n":"مصعد","x":1072,"y":750},
+  {"t":"elev","floor":"G","n":"مصعد","x":1033,"y":473},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":815,"y":619},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":752,"y":742},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":792,"y":890},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":940,"y":907},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":1057,"y":632},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":639,"y":792},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":760,"y":422},
+  {"t":"esc","floor":"G","n":"سلم كهربائي","x":595,"y":534},
+  {"t":"wheel","floor":"G","n":"مقر توزيع العربات","x":482,"y":808},
+  {"t":"wheel","floor":"G","n":"مقر توزيع العربات","x":915,"y":1013},
+  {"t":"wheel","floor":"G","n":"مقر توزيع العربات","x":1279,"y":609},
+  {"t":"wheel","floor":"G","n":"مقر توزيع العربات","x":792,"y":1130},
+  {"t":"wheel","floor":"G","n":"مدخل العربات","x":992,"y":332},
+  {"t":"wheel","floor":"1","n":"مقر توزيع العربات الكهربائية","x":1038,"y":895},
+  {"t":"barber","floor":"G","n":"محل حلاقة – موقع تجريبي","x":455,"y":975,"mock":true},
+  {"t":"barber","floor":"G","n":"محل حلاقة – موقع تجريبي","x":1140,"y":380,"mock":true},
+  {"t":"elev","floor":"1","n":"مصعد","x":1049,"y":484},
+  {"t":"elev","floor":"1","n":"مصعد","x":1074,"y":759},
+  {"t":"med","floor":"1","n":"مركز صحي","x":988,"y":899},
+  {"t":"esc","floor":"1","n":"سلم كهربائي","x":823,"y":622},
+  {"t":"esc","floor":"1","n":"سلم كهربائي","x":758,"y":659},
+  {"t":"esc","floor":"1","n":"سلم كهربائي","x":878,"y":958},
+  {"t":"esc","floor":"1","n":"سلم كهربائي","x":595,"y":879},
+  {"t":"esc","floor":"1","n":"سلم كهربائي","x":801,"y":510},
+  {"t":"esc","floor":"1","n":"سلم كهربائي","x":599,"y":519}
+ ],
+ "facilitySource":{"G":"دليل الإرشاد للدور الأرضي (الرئاسة العامة، ١٤٣٨هـ). مختارات من الرموز؛ الموقع تقريبي لأن الدليل إرشادي.","1":"خريطة خدمات الدور العلوي والسطح (الرئاسة العامة)، منقولة إلى إطار الخريطة تقريبيًا."},
+ "unplaced":["محلات الحلاقة: لا تظهر في المراجع المتاحة؛ الموقعان الظاهران افتراضيان تجريبيان وليسا موثقين","نقاط زمزم: موجودة في مفتاح دليل ١٤٣٩هـ لكن النسخة المتاحة غير واضحة","بقية الأبواب المرقمة حول المبنى","أرقام أبواب الفتح والعمرة والسلام (تحتاج تحققًا) ورقم باب الملك عبدالله","مرافق السطح والقبو: غير موجودة في المراجع، لذلك لا تظهر رموز في هذين الدورين"]
+}
+</script>
+
+<script>
+{
+const DATA=JSON.parse(document.getElementById('rukn-data').textContent);
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('map');
+const C={ok:'#3FA66B',busy:'#D04A3F',brand:'#0F5B45'};
+const SIM=DATA.simulation,TH=SIM.thresholds,RAWB=80,SC=100/RAWB;/* time model (floors 1, R, B): raw level 80 = full capacity */
+const LV={ok:{av:'تتوفر مساحة للصلاة',sh:'متاح'},busy:{av:'ازدحام مرتفع',sh:'مزدحم'}};
+const lvOf=o=>o.n>o.cap?'مرتفع (تجاوز السعة)':o.pct>=TH.mid?'متوسط':'منخفض';
+const H=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('ar-SA');
+const P=a=>a.map(p=>p.join(',')).join(' ');
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+
+/* ---------- shapes shared by both floors ---------- */
+const MATAF=[[830,688],[918,688],[964,736],[964,850],[918,900],[828,900],[780,850],[780,736]];
+const RING=[[700,673],[750,607],[817,573],[900,561],[967,565],[1004,573],[1004,890],[983,923],[933,952],[883,973],[833,977],[800,961],[700,723]];
+const KAABA=[879,786];
+const scale=(pts,k,c=[872,794])=>pts.map(([x,y])=>[+(c[0]+(x-c[0])*k).toFixed(1),+(c[1]+(y-c[1])*k).toFixed(1)]);
+const WORK=[[[300,140],[742,140],[575,273],[508,307],[442,357],[367,407],[300,415]],[[800,140],[992,140],[992,300],[930,295],[900,290]],[[1290,140],[1400,140],[1440,380],[1500,560],[1430,540],[1360,430],[1300,300]]];
+const ROADS=[[[300,690],[360,760],[372,900],[390,1060],[420,1200]],[[960,1110],[1100,1080],[1300,1050],[1450,1030]],[[960,1110],[990,1200]],[[1190,140],[1205,330]],[[300,530],[330,560]]];
+const WALK_KA=[[[460,660],[680,710]],[[505,560],[700,640]],[[555,480],[735,595]],[[640,410],[790,560]],[[760,345],[840,550]],[[900,330],[915,550]],[[446,640],[500,490],[575,415],[675,365],[767,336],[883,322],[935,322]]];
+const WALK_RING=[[[872,794],[930,600]],[[872,794],[760,640]],[[872,794],[710,730]],[[872,794],[740,900]],[[872,794],[830,965]],[[872,794],[940,945]]];
+const SAFA=[1040,893],MARWA=[998,412];
+const L=s=>s.l||s.id;
+const OC=[872,794];
+const octR=(r,deg)=>{const a=((deg%45)+45)%45-22.5;return r*Math.cos(Math.PI/8)/Math.cos(a*Math.PI/180)};
+const octPt=(r,deg)=>{const R=octR(r,deg),t=deg*Math.PI/180;return [+(OC[0]+R*Math.cos(t)).toFixed(1),+(OC[1]+R*Math.sin(t)).toFixed(1)]};
+const octPoly=r=>Array.from({length:24},(_,i)=>octPt(r,-180+i*15));
+const octBand=(r1,r2,a1,a2)=>{const o=[],n=[],N=24;for(let i=0;i<=N;i++){const d=a1+(a2-a1)*i/N;o.push(octPt(r2,d));n.unshift(octPt(r1,d))}return o.concat(n)};
+const fanPoly=(r1,r2,a1,a2)=>{const o=[],n=[],N=24;for(let i=0;i<=N;i++){const t=(a1+(a2-a1)*i/N)*Math.PI/180;o.push([+(OC[0]+r2*Math.cos(t)).toFixed(1),+(OC[1]+r2*Math.sin(t)).toFixed(1)]);n.unshift([+(OC[0]+r1*Math.cos(t)).toFixed(1),+(OC[1]+r1*Math.sin(t)).toFixed(1)])}return o.concat(n)};
+DATA.sectors.forEach(s=>{
+ if(s.band){const[r1,r2,a1,a2]=s.band;s.poly=octBand(r1,r2,a1,a2);s.c=octPt((r1+r2)/2,(a1+a2)/2)}
+ if(s.fan){const[r1,r2,a1,a2]=s.fan;s.poly=fanPoly(r1,r2,a1,a2);const t=(a1+a2)/2*Math.PI/180;s.c=[OC[0]+(r1+r2)/2*Math.cos(t),OC[1]+(r1+r2)/2*Math.sin(t)]}
+ if(s.rect){const[x,y,w,h]=s.rect;s.poly=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];s.c=[x+w/2,y+h/2]}});
+const SECT=Object.fromEntries(DATA.sectors.map(s=>[s.id,s]));
+SECT.A.poly=MATAF;SECT.B.poly=RING;
+
+/* ---------- state ---------- */
+let floor='G',sel=null,selF=null;
+const ON={gate:true,wc:true,med:true,elev:true,wheel:true,barber:true,esc:false,occ:true};
+const CAT={gate:{l:'الأبواب الرئيسية',col:'#0F5B45'},wc:{l:'دورات المياه',col:'#3B6FB6'},med:{l:'الخدمات الصحية',col:'#C0392B'},elev:{l:'المصاعد',col:'#16807A'},wheel:{l:'الكراسي المتحركة',col:'#2F6FA8'},barber:{l:'محلات الحلاقة',col:'#8A5A3B',mock:true},esc:{l:'السلالم الكهربائية',col:'#7A4FA0',hidden:true}};
+const ICON={
+ gate:'<path d="M5 21V10.5a7 7 0 0 1 14 0V21h-3V11a4 4 0 0 0-8 0v10z" fill="currentColor"/>',
+ wc:'<circle cx="7.5" cy="4.5" r="2.2" fill="currentColor"/><path d="M5 8h5v6.5H9V21H6v-6.5H5z" fill="currentColor"/><circle cx="16.5" cy="4.5" r="2.2" fill="currentColor"/><path d="M16.5 7.5 20 15h-2.2v6h-2.6v-6H13z" fill="currentColor"/>',
+ med:'<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/>',
+ elev:'<rect x="4" y="2.5" width="16" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8.5 10 12 6l3.5 4zM8.5 14h7L12 18z" fill="currentColor"/>',
+ esc:'<path d="M3 19h4l9-11h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="5" r="2" fill="currentColor"/>',
+ wheel:'<circle cx="11" cy="3.6" r="2.1" fill="currentColor"/><path d="M10 7v6h5.5l2.3 5.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.2 10.5a5.8 5.8 0 1 0 8.3 6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+ barber:'<circle cx="6.5" cy="17.5" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="17.5" cy="17.5" r="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8.6 15.3 18 3.5M15.4 15.3 6 3.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+ occ:'<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="3" fill="currentColor"/>'
+};
+const AGM=DATA.agents;
+const capOf=(f,id)=>f==='G'?(AGM.caps[id]!=null?AGM.caps[id]:SECT[id].cap):((AGM.capsF||{})[f]||{})[id]!=null?AGM.capsF[f][id]:SECT[id].cap;
+const occOf=(f,id)=>{const n=(DATA.occupancy[f]||{})[id];if(n==null)return null;const cap=capOf(f,id);return{n,cap,pct:Math.round(n/cap*100)}};
+/* colour rule: red only when the count exceeds the sector capacity, otherwise green (no yellow) */
+const stateOf=o=>o==null?null:(o.n>o.cap?'busy':'ok');
+
+/* ---------- time-based crowd simulation (fictional data, not cameras) ---------- */
+const OVR={};let simMin=null,demo=null,curMin=0,curFri=false;
+const PR=SIM.prayers.map(p=>{const[h,m]=p.t.split(':');return{...p,m:+h*60+ +m}});
+function riyadhNow(){const pt=new Intl.DateTimeFormat('en-GB',{timeZone:SIM.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',weekday:'short',hourCycle:'h23'}).formatToParts(new Date());const g=t=>(pt.find(x=>x.type===t)||{}).value;return{min:(+g('hour')%24)*60+ +g('minute')+ +g('second')/60,fri:g('weekday')==='Fri'}}
+const bump=(d,pre)=>d<-5?Math.exp(-(((d+5)/pre)**2)):d<=12?1:Math.exp(-(((d-12)/22)**2));
+function prayerP(t,fri){let best=0;PR.forEach((p,i)=>{const jum=fri&&i===1,w=jum?1.2:p.w;for(const o of[-1440,0,1440]){const v=w*bump(t-(p.m+o),jum?95:38);if(v>best)best=v}});return best}
+const umrahU=t=>.55+.45*Math.cos(2*Math.PI*(t/60-.5)/24);
+const hsh=(i,sd)=>{const x=Math.sin(i*127.1+sd*311.7)*43758.5453;return(x-Math.floor(x))*2-1};
+const vnoise=(x,sd)=>{const i=Math.floor(x),f=x-i,u=(1-Math.cos(f*Math.PI))/2;return hsh(i,sd)*(1-u)+hsh(i+1,sd)*u};
+function pctAt(f,id,t,fri=curFri){const z=(SIM.zones[f]||{})[id];if(!z)return null;const[b,pw,uw,lag=0,sd=1]=z,tt=t-lag;
+ const v=100*(b+pw*prayerP(tt,fri)+uw*umrahU(tt))+5*vnoise(t/25,sd)+1.5*vnoise(t/3,sd+9);return v}
+function compute(){if(simMin==null){const n=riyadhNow();curMin=n.min;curFri=n.fri}else curMin=simMin;
+ DATA.floors.forEach(F=>{const z=SIM.zones[F.id];if(!z)return;const occ=DATA.occupancy[F.id]=DATA.occupancy[F.id]||{};
+  if(F.id==='G'){Object.keys(z).forEach(id=>occ[id]=AG.counts[id]||0);return}
+  if(UPF[F.id]){upIds(F.id).forEach(id=>{const o=(OVR[F.id]||{})[id];occ[id]=o!=null?Math.round(capOf(F.id,id)*o/100):UPF[F.id].counts[id]||0});return}
+  Object.keys(z).forEach(id=>{const o=(OVR[F.id]||{})[id],k=F.id+'|'+id;occ[id]=Math.round(SECT[id].cap*(o!=null?o:SC*clampP(pctAt(F.id,id,curMin)+(DRIFT[k]?DRIFT[k].d:0)+(BOOST[k]||0)))/100)})})}
+const forecast=(f,id,dt)=>{if(f==='G'||UPF[f]){const o=occOf(f,id);return o?o.pct:0}const o=(OVR[f]||{})[id];return Math.round(o!=null?o:SC*clampP(pctAt(f,id,(curMin+dt)%1440)+(BOOST[f+'|'+id]||0)))};
+/* live auto-update every 5 s: gradual, mean-reverting drift with momentum (some zones rise while others fall),
+   plus a gentle balance so a floor is never all green or all red at once. Simulation only, no camera feed. */
+const LIVE_MS=5000,DRIFT={},BOOST={};const paused=false;/* motion always runs: no user pause control */let lastUpd=Date.now();
+const clampP=v=>Math.max(3,Math.min(98,v>85?85+(v-85)*.4:v));let balMin=null;
+const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+function liveStep(){DATA.floors.forEach(F=>{const z=SIM.zones[F.id];if(!z)return;const ids=Object.keys(z).filter(id=>!(F.id==='1'&&id==='A'));
+  ids.forEach(id=>{const k=F.id+'|'+id,D=DRIFT[k]=DRIFT[k]||{d:0,v:gauss()*.6};D.v=.82*D.v+.55*gauss();D.d=Math.max(-10,Math.min(10,.92*D.d+D.v))})});
+ lastUpd=Date.now()}
+function balance(ease){if(simMin==null){const n=riyadhNow();curMin=n.min;curFri=n.fri}else curMin=simMin;if(balMin==null||Math.abs(curMin-balMin)>3)ease=0;balMin=curMin;
+ DATA.floors.forEach(F=>{const z=SIM.zones[F.id];if(!z||F.id==='G')return;const ids=Object.keys(z).filter(id=>!(F.id==='1'&&id==='A'));
+  const raw=ids.map(id=>({id,v:pctAt(F.id,id,curMin)+(DRIFT[F.id+'|'+id]?DRIFT[F.id+'|'+id].d:0)})),tgt={};
+  if(raw.length>1){if(raw.every(x=>x.v<RAWB)){const t=raw.reduce((a,b)=>b.v>a.v?b:a);tgt[t.id]=RAWB+3-t.v}
+   else if(raw.every(x=>x.v>=RAWB)){const t=raw.reduce((a,b)=>b.v<a.v?b:a);tgt[t.id]=RAWB-5-t.v}}
+  ids.forEach(id=>{const k=F.id+'|'+id,b=BOOST[k]||0,g=tgt[id]||0;BOOST[k]=ease?b+Math.max(-ease,Math.min(ease,g-b)):g})})}
+const agoTxt=()=>{const n=Math.round((Date.now()-lastUpd)/1000);return n<1?'الآن':n===1?'منذ ثانية':n===2?'منذ ثانيتين':n<=10?`منذ ${fmt(n)} ثوانٍ`:`منذ ${fmt(n)} ثانية`};
+function showAgo(){const a=document.getElementById('lago'),b=document.getElementById('ago'),t=paused?`الحركة والتحديث متوقفان · آخر تحديث ${agoTxt()}`:AGF(floor)?`آخر تحديث ${agoTxt()} · العدّ لحظي من مواقع النقاط`:`آخر تحديث ${agoTxt()} · كل ٥ ثوانٍ`;if(a)a.textContent=t;if(b)b.textContent=t;
+const d=document.getElementById('ldot');if(d)d.style.animationPlayState=paused?'paused':'running';if(d)d.style.background=paused?'#B9BEBB':''}
+const two=new Intl.NumberFormat('ar-SA',{minimumIntegerDigits:2});
+const hhmm=m=>{m=((m%1440)+1440)%1440;return fmt(Math.floor(m/60))+':'+two.format(Math.floor(m%60))};
+const nextPrayer=t=>{const p=PR.find(p=>p.m>t)||PR[0];return p};
+const innerR=(s,o)=>(s.r*(.28+.62*Math.min(o.pct,100)/100)).toFixed(1);
+const simNote=()=>AGF(floor)?'تحليل لعدد الأشخاص الافتراضيين داخل كل قطاع، محسوب من مواقع النقاط. محاكاة برمجية، وليست تتبعًا حقيقيًا أو بيانات كاميرات.':`تحليل لبيانات محاكاة تجريبية، الساعة ${hhmm(curMin)} بتوقيت مكة${simMin!=null?' (وقت معاينة)':''}. ليست بيانات كاميرات.`;
+/* ---------- detail cells inside large sectors (shown on zoom-in) ---------- */
+const DET=DATA.detail,CELLS={};let salt=0;
+const segD=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)};
+const edgeD=(p,pts)=>{let m=Infinity;for(let i=0,j=pts.length-1;i<pts.length;j=i++)m=Math.min(m,segD(p,pts[j],pts[i]));return m};
+function cellsOf(f,id){const k=f+'|'+id;if(CELLS[k])return CELLS[k];const cfg=((DET.sectors||{})[f]||{})[id];if(!cfg)return CELLS[k]=[];
+ const s=SECT[id],st=cfg.step,cr=Math.round(st*.3),pts=s.poly,xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+ const pins=[...DATA.gates.filter(g=>g.floor===f),...DATA.facilities.filter(x=>x.floor===f)],out=[];let row=0;
+ for(let y=Math.min(...ys)+st/2;y<Math.max(...ys);y+=st*.866,row++)for(let x=Math.min(...xs)+(row%2?st/2:0);x<Math.max(...xs);x+=st){const q=[x,y];
+  if(!pip(q,pts)||edgeD(q,pts)<cr+5)continue;
+  if(id==='B'&&(f==='G'||f==='1')&&(pip(q,MATAF)||edgeD(q,MATAF)<cr+5))continue;
+  if(Math.hypot(x-s.c[0],y-s.c[1])<s.r+cr+3)continue;
+  if(pins.some(g=>Math.hypot(g.x-x,g.y-y)<cr+15))continue;
+  out.push({x:+x.toFixed(1),y:+y.toFixed(1),r:cr})}
+ const dk=out.map(c=>Math.hypot(c.x-KAABA[0],c.y-KAABA[1])),mx=Math.max(...dk),mn=Math.min(...dk);
+ out.forEach((c,i)=>c.prox=mx>mn?1-(dk[i]-mn)/(mx-mn):.5);return CELLS[k]=out}
+function cellPcts(f,id){const cs=cellsOf(f,id),o=occOf(f,id);if(!cs.length||!o)return[];
+ if(f==='G'||UPF[f]){const cnt=cs.map(()=>0);(f==='G'?AG.list:UPF[f].list).forEach(a=>{if(a.mode==='gone'||a.sec!==id)return;let b=0,bd=Infinity;cs.forEach((c,i)=>{const dd=(c.x-a.x)**2+(c.y-a.y)**2;if(dd<bd){bd=dd;b=i}});cnt[b]++});const cc=o.cap/cs.length;return cnt.map(n=>Math.round(n/cc*100))}const sd=((SIM.zones[f]||{})[id]||[])[4]||1,sp=DET.spread;
+ const raw=cs.map((c,i)=>.6*hsh(i+salt*37,sd*7+3)+.35*(c.prox*2-1)+.5*vnoise(curMin/40+i*.37,sd*13+i));const m=raw.reduce((a,b)=>a+b,0)/raw.length;
+ return raw.map(v=>Math.max(3,Math.min(98,Math.round(o.pct+sp*(v-m)))))}
+const cellCount=(f,id)=>{const c={ok:0,busy:0};cellPcts(f,id).forEach(v=>c[v>=TH.busy?'busy':'ok']++);return c};
+const floorRows=f=>secsOn(f).filter(s=>!(f==='1'&&s.id==='A')).map(s=>({s,o:occOf(f,s.id)})).filter(x=>x.o);
+const secsOn=f=>DATA.sectors.filter(s=>s.floors.includes(f));
+
+/* ---------- drawing ---------- */
+const defs=`<defs>
+<pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V10" stroke="#D9D3C4" stroke-width="3"/></pattern>
+<pattern id="cols" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="1" fill="#C9CECB"/></pattern>
+<pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1" fill="#E3E6E4"/></pattern>
+<pattern id="void" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0V12" stroke="#E4E7E5" stroke-width="2"/></pattern>
+</defs>`;
+svg.innerHTML=defs+'<g id="base"></g><g id="secs"></g><g id="occ"></g><g id="det"></g><g id="labs"></g><g id="pins"></g><g id="hi"></g>';
+const gB=svg.querySelector('#base'),gS=svg.querySelector('#secs'),gO=svg.querySelector('#occ'),gL=svg.querySelector('#labs'),gP=svg.querySelector('#pins'),gH=svg.querySelector('#hi'),gD=svg.querySelector('#det');
+const poly=(pts,fill,stroke,sw,extra='')=>`<polygon points="${P(pts)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" ${extra}/>`;
+const line=(pts,w,col,extra='')=>`<polyline points="${P(pts)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+function drawSchem(){
+ const roof=floor==='R';let b=`<rect x="0" y="0" width="1800" height="1500" fill="#fff"/><rect x="300" y="140" width="1150" height="1060" fill="url(#grid)"/>`;
+ const secs=secsOn(floor);
+ secs.forEach(s=>{if(s.rect){const[x,y,w,h]=s.rect;b+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w,h)/5}" fill="#E9ECEA" stroke="#8E9590" stroke-width="1.8"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(w,h)/5}" fill="url(#cols)"/>`}else{b+=poly(s.poly,'#E9ECEA','#8E9590',1.8)+poly(s.poly,'url(#cols)','none',0)}});
+ if(roof){b+=poly(octPoly(130),'#F5EDD4','#D8C99B',1)+poly(octPoly(122),'#fff','none',0)+poly(octPoly(122),'url(#void)','#8E9590',1.4);
+  b+=`<g transform="translate(${KAABA[0]} ${KAABA[1]}) rotate(-8)"><rect x="-10" y="-11" width="20" height="22" fill="#1C1C1C"/><rect x="-10" y="-6" width="20" height="3" fill="#C9A85C"/></g><text x="872" y="830" text-anchor="middle" font-size="13" fill="#8E9590">الصحن مكشوف</text>`;
+  [[1126,418,'المروة',-14],[1126,912,'الصفا',30]].forEach(([x,y,t,dy])=>b+=`<circle cx="${x}" cy="${y}" r="10" fill="#fff" stroke="#8E9590" stroke-width="1.6"/><text x="${x}" y="${y+dy}" text-anchor="middle" font-size="14" font-weight="600" fill="#4b524e" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text>`)}
+ else{[-45,45,135,225].forEach(d=>b+=line([octPt(118,d),octPt(232,d)],16,'#DCE1DE'));
+  b+=poly(octBand(214,228,-180,180),'#DCE1DE','none',0)+poly(octBand(116,128,-180,180),'#DCE1DE','none',0);
+  b+=poly(octPoly(114),'#fff','#B9BEBB',1.4,'stroke-dasharray="6 5"')+`<circle cx="${KAABA[0]}" cy="${KAABA[1]}" r="5" fill="#B9BEBB"/><text x="872" y="772" text-anchor="middle" font-size="13" fill="#8E9590">أعلاه: صحن المطاف</text><text x="872" y="826" text-anchor="middle" font-size="12" fill="#8E9590">(مرجع اتجاه فقط)</text>`;
+  b+=`<text x="872" y="${OC[1]-236}" text-anchor="middle" font-size="12.5" fill="#6F7471" stroke="#fff" stroke-width="4" paint-order="stroke">الممرات الرئيسية (تخطيطية)</text>`}
+ b+=`<g transform="translate(872 205)"><rect x="-150" y="-17" width="300" height="34" rx="17" fill="#FDF7EA" stroke="#E3C98D"/><text y="5" text-anchor="middle" font-size="14" fill="#8a5a00">مخطط تخطيطي تجريبي، وليس مخططًا مرجعيًا</text></g>`;
+ b+=`<g transform="translate(1400 190)"><circle r="20" fill="#fff" stroke="#1F2421" stroke-width="2"/><text y="6" text-anchor="middle" font-size="16" font-weight="700" fill="#1F2421">ش</text></g>`;
+ gB.innerHTML=b}
+function drawBase(){
+ if(floor==='R'||floor==='B'){drawSchem();return}
+ const g1=floor==='1';let b='';
+ b+=`<rect x="0" y="0" width="1800" height="1500" fill="#fff"/>`;
+ ROADS.forEach(r=>b+=line(r,26,'#ECEEED'));
+ WORK.forEach(w=>b+=poly(w,'url(#hatch)','#E3DDCF',1.2));
+ // plazas
+ const plz=['F','G','H','I'].map(id=>SECT[id].poly);
+ plz.forEach(p=>b+=poly(p,g1?'#FAFAF9':'#F6F5F1',g1?'#EFEFED':'#E6E3DA',1.2,g1?'stroke-dasharray="4 5"':''));
+ // buildings
+ const bld=g1?'#EEF0EF':'#E9ECEA';
+ [SECT.E.poly,SECT.C.poly,RING,SECT.D.poly].forEach(p=>b+=poly(p,bld,'#8E9590',1.8)+poly(p,'url(#cols)','none',0));
+ WALK_KA.forEach(w=>b+=line(w,g1?8:10,'#DCE1DE'));
+ // ring internal layers (from Mataf Expansion plans)
+ if(g1){b+=poly(scale(MATAF,1.32),'#F5EDD4','#D8C99B',1.2)}else{b+=poly(scale(MATAF,1.26),'#F5EDD4','#D8C99B',1.2)+poly(scale(MATAF,1.1),'#ECE7F1','#C9BDD6',1)}
+ WALK_RING.forEach(w=>b+=line(w,9,'#DCE1DE','opacity=".9"'));
+ // mataf
+ if(g1){b+=poly(MATAF,'#fff','none',0)+poly(MATAF,'url(#void)','#8E9590',1.6)+`<text x="872" y="820" text-anchor="middle" font-size="13" fill="#8E9590">الصحن مكشوف</text>`}
+ else{b+=poly(MATAF,'#fff','#8E9590',1.6);[26,44,62,80].forEach(r=>b+=`<circle cx="${KAABA[0]}" cy="${KAABA[1]}" r="${r}" fill="none" stroke="#E6E9E7" stroke-width="1.2"/>`)}
+ b+=`<g transform="translate(${KAABA[0]} ${KAABA[1]}) rotate(-8)"><rect x="-10" y="-11" width="20" height="22" fill="#1C1C1C"/><rect x="-10" y="-6" width="20" height="3" fill="#C9A85C"/></g>`;
+ // mas'a ends
+ [[SAFA,'الصفا'],[MARWA,'المروة']].forEach(([p,t])=>b+=`<circle cx="${p[0]}" cy="${p[1]}" r="11" fill="#fff" stroke="#8E9590" stroke-width="1.6"/><text x="${p[0]}" y="${p[1]+(t==='الصفا'?30:-18)}" text-anchor="middle" font-size="14" font-weight="600" fill="#4b524e" stroke="#fff" stroke-width="4" paint-order="stroke">${t}</text>`);
+ b+=`<text x="${KAABA[0]}" y="${KAABA[1]-36}" text-anchor="middle" font-size="13" fill="#4b524e" stroke="#fff" stroke-width="4" paint-order="stroke">الكعبة المشرفة</text>`;
+ // north mark
+ b+=`<g transform="translate(1400 190)"><circle r="20" fill="#fff" stroke="#1F2421" stroke-width="2"/><text y="6" text-anchor="middle" font-size="16" font-weight="700" fill="#1F2421">ش</text></g>`;
+ gB.innerHTML=b;
+}
+function drawSectors(){
+ gS.innerHTML='';gO.innerHTML='';gL.innerHTML='';gD.innerHTML='';
+ secsOn(floor).forEach(s=>{
+  if(floor==='1'&&s.id==='A')return;
+  const on=sel===s.id;const o=occOf(floor,s.id),st=stateOf(o);
+  const pg=s.id==='B'?el('path',{d:'M'+P(s.poly)+'Z M'+P(MATAF)+'Z','fill-rule':'evenodd',
+   fill:on?C.brand:(st?C[st]:'#0F5B45'),'fill-opacity':on?.14:(st?.07:.0001),stroke:on?C.brand:'#0F5B45','stroke-width':on?4:1.6,'stroke-opacity':on?1:.55,class:'hit','data-s':s.id},gS):el('polygon',{points:P(s.poly),fill:on?C.brand:(st?C[st]:'#0F5B45'),
+   'fill-opacity':on?.14:(st?.07:.0001),stroke:on?C.brand:'#0F5B45','stroke-width':on?4:1.6,'stroke-opacity':on?1:.55,'stroke-dasharray':s.basis==='prop'&&!on?'7 6':'none',class:'hit','data-s':s.id},gS);
+  pg.appendChild(el('title',{})).textContent=s.name;
+  if(ON.occ&&st){const c=C[st],ir=innerR(s,o);gO.insertAdjacentHTML('beforeend',`<g data-s="${s.id}" class="hit"><circle cx="${s.c[0]}" cy="${s.c[1]}" r="${s.r}" fill-opacity=".16" stroke-width="3" style="fill:${c};stroke:${c}"/><circle cx="${s.c[0]}" cy="${s.c[1]}" r="${ir}" fill-opacity=".22" style="fill:${c};r:${ir}px"/></g>`)}
+  const cp=ON.occ?cellPcts(floor,s.id):[];if(cp.length){const cs=cellsOf(floor,s.id);gD.insertAdjacentHTML('beforeend',`<g data-s="${s.id}" class="hit">${cs.map((c,i)=>{const col=cp[i]>=TH.busy?C.busy:C.ok;return `<circle cx="${c.x}" cy="${c.y}" r="${c.r}" fill-opacity=".2" stroke-width="2" style="fill:${col};stroke:${col}"><title>جزء من القطاع ${L(s)}، ${fmt(cp[i])}٪ (محاكاة)</title></circle>`}).join('')}</g>`)}
+  const lx=s.c[0],ly=s.c[1];
+  gL.insertAdjacentHTML('beforeend',`<g class="lab hit" data-s="${s.id}" data-x="${lx}" data-y="${ly}"><circle r="15" fill="#fff" stroke-width="${on?4:2.6}" style="stroke:${on?C.brand:(st?C[st]:'#6F7471')}"/><text y="6" text-anchor="middle" font-size="16" font-weight="700" fill="${on?C.brand:'#1F2421'}">${L(s)}</text></g>`);
+ });
+}
+function drawPins(){
+ gP.innerHTML='';
+ if(ON.gate)DATA.gates.filter(g=>g.floor===floor).forEach(g=>{
+  gP.insertAdjacentHTML('beforeend',`<g class="pin hit" data-g="${g.id}" data-x="${g.x}" data-y="${g.y}"><title>${H(g.name)}</title><rect x="-13" y="-13" width="26" height="26" rx="7" fill="${C.brand}" stroke="#fff" stroke-width="2.5"/><g transform="translate(-8 -8) scale(.66)" style="color:#fff">${ICON.gate}</g>${g.num?`<g transform="translate(0 22)"><rect x="-15" y="-9" width="30" height="17" rx="8" fill="#fff" stroke="${g.numStatus==='ref'?C.brand:'#C9A45C'}" stroke-width="1.6" ${g.numStatus==='ref'?'':'stroke-dasharray="3 2"'}/><text y="4.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F2421">${H(g.num)}</text></g>`:''}</g>`)});
+ DATA.facilities.forEach((f,i)=>{if(f.floor!==floor||!ON[f.t])return;const c=CAT[f.t].col;
+  if(f.mock){gP.insertAdjacentHTML('beforeend',`<g class="pin hit" data-f="${i}" data-x="${f.x}" data-y="${f.y}"><title>${H(f.n)}</title><circle r="16" fill="#fff" stroke="${c}" stroke-width="2" stroke-dasharray="4 3"/><circle r="11.5" fill="${c}" stroke="#fff" stroke-width="2"/><g transform="translate(-6.5 -6.5) scale(.54)" style="color:#fff">${ICON[f.t]}</g></g>`);return}
+  gP.insertAdjacentHTML('beforeend',`<g class="pin hit" data-f="${i}" data-x="${f.x}" data-y="${f.y}"><title>${H(f.n)}</title><rect x="-10" y="-10" width="20" height="20" rx="5" fill="${c}" stroke="#fff" stroke-width="2"/><g transform="translate(-6.5 -6.5) scale(.54)" style="color:#fff">${ICON[f.t]}</g></g>`)});
+ place();
+}
+function drawAll(){drawBase();drawSectors();drawPins();renderPanel();}
+function paintOcc(){gS.querySelectorAll('[data-s]').forEach(g=>{if(g.dataset.s===sel)return;const st=stateOf(occOf(floor,g.dataset.s));if(st){g.style.fill=C[st];g.setAttribute('fill-opacity','.07')}});
+ gO.querySelectorAll('g[data-s]').forEach(g=>{const s=SECT[g.dataset.s],o=occOf(floor,s.id),st=stateOf(o);if(!st)return;const c=C[st],[a,b]=g.children;a.style.fill=c;a.style.stroke=c;b.style.fill=c;b.style.r=innerR(s,o)+'px'});
+ gD.querySelectorAll('g[data-s]').forEach(g=>{const cp=cellPcts(floor,g.dataset.s);[...g.children].forEach((c,i)=>{if(cp[i]==null)return;const col=cp[i]>=TH.busy?C.busy:C.ok;c.style.fill=col;c.style.stroke=col;c.firstChild.textContent=`جزء من القطاع ${L(SECT[g.dataset.s])}، ${fmt(cp[i])}٪ (محاكاة)`})});
+ gL.querySelectorAll('g[data-s]').forEach(g=>{if(g.dataset.s===sel)return;const st=stateOf(occOf(floor,g.dataset.s));g.querySelector('circle').style.stroke=st?C[st]:'#6F7471'})}
+
+/* ---------- pan / zoom ---------- */
+const WIDE={x:300,y:140,w:1150,h:1060},TALL={x:400,y:200,w:930,h:860};let FIT=WIDE,vb={...FIT},touched=false;
+function autoFit(){if(touched)return;const r=svg.getBoundingClientRect();if(!r.width)return;FIT=r.width/r.height<.8?TALL:WIDE;vb={...FIT}}
+const k=()=>{const r=svg.getBoundingClientRect();return Math.max(vb.w/r.width,vb.h/r.height)||1};
+function place(){const s=k(),ps=Math.min(s,1.8);svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+ svg.querySelectorAll('[data-x]').forEach(g=>g.setAttribute('transform',`translate(${g.dataset.x} ${g.dataset.y}) scale(${ps})`));
+ const a=Math.max(0,Math.min(1,(FIT.w/vb.w-1.35)/.55));gD.style.opacity=a.toFixed(2);gD.style.pointerEvents=a>.3?'auto':'none';gO.style.opacity=(1-.6*a).toFixed(2)}
+function zoomAt(f,px,py){const nw=Math.min(Math.max(vb.w*f,160),1700),sc=nw/vb.w;vb={x:px-(px-vb.x)*sc,y:py-(py-vb.y)*sc,w:nw,h:vb.h*sc};place()}
+const toSvg=(cx,cy)=>{const p=svg.createSVGPoint();p.x=cx;p.y=cy;return p.matrixTransform(svg.getScreenCTM().inverse())};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function flyTo(t){touched=true;const a={...vb},t0=performance.now(),D=RM?0:450;const st=now=>{const u=D?Math.min(1,Math.max(0,(now-t0)/D)):1,e=u<.5?2*u*u:1-((-2*u+2)**2)/2;vb={x:a.x+(t.x-a.x)*e,y:a.y+(t.y-a.y)*e,w:a.w+(t.w-a.w)*e,h:a.h+(t.h-a.h)*e};place();if(u<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+function focus(x,y,w=520){const h=w*FIT.h/FIT.w;flyTo({x:x-w/2,y:y-h/2,w,h})}
+const ptrs=new Map();let moved=0,pinch=null;
+svg.addEventListener('pointerdown',e=>{touched=true;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===1)moved=0;if(ptrs.size===2){const[p,q]=[...ptrs.values()];pinch={d:Math.hypot(p.x-q.x,p.y-q.y)}}svg.classList.add('drag')});
+svg.addEventListener('pointermove',e=>{const o=ptrs.get(e.pointerId);if(!o)return;const dx=e.clientX-o.x,dy=e.clientY-o.y;
+ if(ptrs.size===1){moved+=Math.abs(dx)+Math.abs(dy);if(moved>6){const s=k();vb.x-=dx*s;vb.y-=dy*s;place()}}
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===2&&pinch){const[p,q]=[...ptrs.values()],d=Math.hypot(p.x-q.x,p.y-q.y),c=toSvg((p.x+q.x)/2,(p.y+q.y)/2);zoomAt(pinch.d/d,c.x,c.y);pinch.d=d;moved=99}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)svg.classList.remove('drag')};
+['pointerup','pointercancel','pointerleave'].forEach(t=>svg.addEventListener(t,up));
+svg.addEventListener('wheel',e=>{e.preventDefault();const c=toSvg(e.clientX,e.clientY);zoomAt(Math.exp(e.deltaY*.0015),c.x,c.y)},{passive:false});
+svg.addEventListener('click',e=>{if(moved>6)return;const t=e.target;
+ const g=t.closest('[data-g]');if(g){showGate(g.dataset.g);return}
+ const f=t.closest('[data-f]');if(f){showFac(+f.dataset.f);return}
+ const mo=t.closest('[data-m]');if(mo){const m=MONS[+mo.dataset.m];say(`دائرة رصد في القطاع ${L(SECT[m.z])} (${SECT[m.z].name}): ${fmt(m.n)} أشخاص داخلها من حد ${fmt(m.cap)}، ${monBusy(m)?'ازدحام مرتفع':'تتوفر مساحة'}.`,'العدد محسوب من مواقع النقاط داخل الدائرة. محاكاة برمجية فقط.');return}
+ const s=t.closest('[data-s]');if(s){select(s.dataset.s);return}
+ select(null)});
+const mid=()=>({x:vb.x+vb.w/2,y:vb.y+vb.h/2});
+document.getElementById('zin').onclick=()=>{const c=mid();zoomAt(.75,c.x,c.y)};
+document.getElementById('zout').onclick=()=>{const c=mid();zoomAt(1.33,c.x,c.y)};
+document.getElementById('zfit').onclick=()=>flyTo({...FIT});
+const RO=new ResizeObserver(()=>{autoFit();place()});RO.observe(svg);
+
+/* ---------- floors + layers ---------- */
+const fl=document.getElementById('floors'),off=document.getElementById('off');
+function drawFloors(){fl.innerHTML=DATA.floors.map(f=>`<button data-floor="${f.id}" aria-pressed="${floor===f.id}" ${f.available?'':'data-off'}>${f.name}</button>`).join('')}
+function setFloor(id){const f=DATA.floors.find(x=>x.id===id);
+ if(!f.available){document.getElementById('offh').textContent=`${f.name} غير متاح في النسخة التجريبية`;document.getElementById('offp').textContent='لا تتوفر لدينا مراجع مخطط موثوقة لهذا الدور بعد، لذلك لم نرسمه.';off.classList.add('on');floor=id;sel=null;drawFloors();return}
+ off.classList.remove('on');floor=id;if(sel&&!SECT[sel].floors.includes(id))sel=null;if(floor==='1'&&sel==='A')sel=null;selF=null;gH.innerHTML='';drawFloors();drawChips();drawAll()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-floor]');if(b)setFloor(b.dataset.floor)});
+const layers=document.getElementById('layers');
+function drawChips(){layers.innerHTML=Object.entries(CAT).filter(([,c])=>!c.hidden).map(([t,c])=>{if(c.unknown)return `<button class="chip" data-t="${t}" data-unknown aria-pressed="false"><i style="background:${c.col}"><svg viewBox="0 0 24 24">${ICON[t]}</svg></i>${c.l}<small>غير محددة</small></button>`;const n=t==='gate'?DATA.gates.filter(g=>g.floor===floor).length:t==='occ'?secsOn(floor).filter(s=>occOf(floor,s.id)).length:DATA.facilities.filter(f=>f.t===t&&f.floor===floor).length;
+ return n?`<button class="chip" data-t="${t}" aria-pressed="${ON[t]}"><i style="background:${c.col}"><svg viewBox="0 0 24 24">${ICON[t]}</svg></i>${c.l}<small>${fmt(n)}${c.mock?' (تجريبي)':''}</small></button>`:''}).join('')}
+layers.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.unknown!==undefined){say(`مواقع ${CAT[b.dataset.t].l} غير محددة في هذه النسخة.`,'لا تظهر في المراجع المتاحة لدينا، لذلك لم نضع لها رموزًا على الخريطة. يمكن إضافتها في ملف البيانات عند توفر مرجع.');return}ON[b.dataset.t]=!ON[b.dataset.t];drawChips();drawSectors();drawPins()});
+
+/* ---------- panel ---------- */
+const panel=document.getElementById('panel');
+const BASIS={ref:['ref','حدود من المرجع'],prop:['prop','تقسيم تجريبي مقترح'],schem:['unk','مخطط تخطيطي تجريبي']};
+const grab=(a,b)=>`<button class="grab" id="grab">${a}<em>${b}</em></button>`;
+const floorName=id=>DATA.floors.find(f=>f.id===id).name;
+const pctTxt=o=>o?fmt(o.pct)+'٪':'—';
+const trendTxt=(now,fc)=>fc-now>=6?'يرتفع':now-fc>=6?'ينخفض':'مستقر';
+function counts(f){const c={ok:0,busy:0};floorRows(f).forEach(x=>c[stateOf(x.o)]++);return c}
+const grabSum=c=>`${fmt(c.ok)} متاح، ${fmt(c.busy)} مزدحم`;
+function statsHtml(){const R=floorRows(floor);if(!R.length)return'';
+ if(UPF[floor]){const U=UPF[floor],c=counts(floor),T=R.length,top=R.slice().sort((a,b)=>b.o.pct-a.o.pct)[0],lo=R.slice().sort((a,b)=>a.o.pct-b.o.pct)[0];
+  return `<div class="stat w"><span>إجمالي الأشخاص في جميع الأدوار (تجريبي)</span><b>${fmt(allPeople())}</b></div><div class="stat"><span>في ${floorName(floor)} (${fmt(upCol(U,'b'))} أسود و${fmt(upCol(U,'w'))} أبيض)</span><b>${fmt(upAlive(U))}</b></div><div class="stat"><span>داخل القطاعات</span><b>${fmt(R.reduce((a,x)=>a+x.o.n,0))}</b></div>
+  <div class="stat"><span>وصلوا إلى الدور</span><b>${fmt(U.entered)}</b></div><div class="stat"><span>غادروا الدور</span><b>${fmt(U.exited)}</b></div>
+  <div class="stat w"><span>حالة القطاعات</span><div class="mix"><i style="width:${c.ok/T*100}%;background:${C.ok}"></i><i style="width:${c.busy/T*100}%;background:${C.busy}"></i></div><div class="mixl"><span style="--c:${C.ok}">تتوفر مساحة ${fmt(c.ok)}</span><span style="--c:${C.busy}">ازدحام مرتفع ${fmt(c.busy)}</span></div></div>
+  <div class="stat w"><span>أكثر قطاع ازدحامًا</span><b>القطاع ${L(top.s)} · ${H(top.s.name)}: ${fmt(top.o.n)} من ${fmt(top.o.cap)} (${fmt(top.o.pct)}٪)</b></div>
+  <div class="stat w"><span>أكثر قطاع تتوفر فيه مساحة</span><b>القطاع ${L(lo.s)} · ${H(lo.s.name)}: ${fmt(lo.o.n)} من ${fmt(lo.o.cap)} (${fmt(lo.o.pct)}٪)</b></div>`}
+ if(floor==='G'){const c=counts('G'),T=R.length,top=R.slice().sort((a,b)=>b.o.pct-a.o.pct)[0],lo=R.slice().sort((a,b)=>a.o.pct-b.o.pct)[0];
+  return `<div class="stat w"><span>إجمالي الأشخاص في جميع الأدوار (تجريبي)</span><b>${fmt(allPeople())}</b></div><div class="stat"><span>في الدور الأرضي (${fmt(agCol('b'))} أسود و${fmt(agCol('w'))} أبيض)</span><b>${fmt(agAlive())}</b></div><div class="stat"><span>داخل القطاعات</span><b>${fmt(R.reduce((a,x)=>a+x.o.n,0))}</b></div>
+  <div class="stat"><span>دخلوا</span><b>${fmt(AG.entered)}</b></div><div class="stat"><span>خرجوا</span><b>${fmt(AG.exited)}</b></div>
+  <div class="stat w"><span>دوائر رصد الكثافة الحمراء الآن</span><b>${fmt(MONS.filter(monBusy).length)} من ${fmt(MONS.length)}</b></div>
+  <div class="stat w"><span>حالة القطاعات</span><div class="mix"><i style="width:${c.ok/T*100}%;background:${C.ok}"></i><i style="width:${c.busy/T*100}%;background:${C.busy}"></i></div><div class="mixl"><span style="--c:${C.ok}">تتوفر مساحة ${fmt(c.ok)}</span><span style="--c:${C.busy}">ازدحام مرتفع ${fmt(c.busy)}</span></div></div>
+  <div class="stat w"><span>أكثر قطاع ازدحامًا</span><b>القطاع ${L(top.s)} · ${H(top.s.name)}: ${fmt(top.o.n)} من ${fmt(top.o.cap)} (${fmt(top.o.pct)}٪)</b></div>
+  <div class="stat w"><span>أكثر قطاع تتوفر فيه مساحة</span><b>القطاع ${L(lo.s)} · ${H(lo.s.name)}: ${fmt(lo.o.n)} من ${fmt(lo.o.cap)} (${fmt(lo.o.pct)}٪)</b></div>`}const n=R.reduce((a,x)=>a+x.o.n,0),cap=R.reduce((a,x)=>a+x.o.cap,0),c=counts(floor),T=R.length,top=R.slice().sort((a,b)=>b.o.pct-a.o.pct)[0];
+ return `<div class="stat"><span>إجمالي الحشود (تقديري)</span><b>${fmt(n)}</b></div><div class="stat"><span>متوسط الإشغال</span><b>${fmt(Math.round(n/cap*100))}٪</b></div>
+ <div class="stat w"><span>حالة القطاعات</span><div class="mix"><i style="width:${c.ok/T*100}%;background:${C.ok}"></i><i style="width:${c.busy/T*100}%;background:${C.busy}"></i></div><div class="mixl"><span style="--c:${C.ok}">تتوفر مساحة ${fmt(c.ok)}</span><span style="--c:${C.busy}">ازدحام مرتفع ${fmt(c.busy)}</span></div></div>
+ <div class="stat w"><span>الأعلى إشغالًا الآن</span><b>القطاع ${L(top.s)} · ${H(top.s.name)}، ${fmt(top.o.pct)}٪</b></div>`}
+function insightHtml(){const R=floorRows(floor);if(!R.length)return'';
+ if(floor==='G'){const al=alerts(),ov=AGZ.map(predict).filter(p=>p&&p.o.n>p.o.cap);
+  return `<b>توقع ذكي من RUKN AI (محاكاة)</b>${al.length?al.slice(0,3).map(p=>H(predSentence(p))).join('<br>'):`لا يُتوقع أن يتجاوز أي قطاع سعته خلال ${fmt(ALERT_H)} ثانية القادمة حسب معدل التغير الحالي.`}${ov.length?`<br>تجاوزت السعة الآن: ${ov.map(p=>`${L(p.s)} ${H(p.s.name)} (${fmt(p.o.n)} من ${fmt(p.o.cap)})`).join('، ')}.`:''}`}const up=[],dn=[];R.forEach(x=>{const f=forecast(floor,x.s.id,30);if(f-x.o.pct>=8)up.push(L(x.s));else if(x.o.pct-f>=8)dn.push(L(x.s))});
+ const np=nextPrayer(curMin);let t;
+ if(up.length)t=`يُتوقع ارتفاع الإشغال خلال ٣٠ دقيقة في ${up.length>1?'القطاعات':'القطاع'} ${up.join('، ')}${(np.m-curMin+1440)%1440<=60?` مع اقتراب صلاة ${np.n}`:''}.`;
+ else if(dn.length)t=`يُتوقع انخفاض الإشغال خلال ٣٠ دقيقة في ${dn.length>1?'القطاعات':'القطاع'} ${dn.join('، ')}.`;
+ else t='الإشغال مستقر نسبيًا خلال الثلاثين دقيقة القادمة.';
+ return `<b>توقع RUKN AI (من نموذج المحاكاة)</b>${t}`}
+function simTxt(){const np=nextPrayer(curMin);return{clock:hhmm(curMin),live:paused?'الحركة والتحديث متوقفان':AGF(floor)?`محاكاة حركة ${fmt(FT[floor])} شخص افتراضي في هذا الدور`:simMin==null?'محاكاة مباشرة حسب توقيت مكة':'معاينة وقت آخر',next:`الصلاة القادمة: ${np.n} نحو ${hhmm(np.m)}${curFri&&simMin==null?' · اليوم جمعة':''}`}}
+/* ---------- agent-based crowd simulation (ground floor) ----------
+   100 virtual people (50 black, 50 white). Each walks on its own; zone counts are computed from dot positions
+   (point in polygon) and compared with small trial capacities. Software simulation only: no real tracking, no cameras. */
+const AG={list:[],entered:0,exited:0,counts:{},hist:[],max:AGM.max,spawnT:0,uid:0};
+const gA=el('g',{id:'agents','pointer-events':'none'});svg.insertBefore(gA,gL);
+const AGZ=Object.keys(AGM.caps);
+const agAlive=()=>AG.list.filter(a=>a.mode!=='gone').length,agCol=c=>AG.list.filter(a=>a.mode!=='gone'&&a.col===c).length;
+function inSec(x,y){if(pip([x,y],MATAF))return'A';if(pip([x,y],RING))return'B';for(const id of['C','D','E','F','G','H','I'])if(pip([x,y],SECT[id].poly))return id;return null}
+function randIn(id,near){const pl=id==='A'?MATAF:id==='B'?RING:SECT[id].poly,xs=pl.map(q=>q[0]),ys=pl.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ for(let i=0;i<300;i++){let x,y;if(near&&i<150){x=near.x+(Math.random()-.5)*170;y=near.y+(Math.random()-.5)*170}else{x=x0+Math.random()*(x1-x0);y=y0+Math.random()*(y1-y0)}
+  if(inSec(x,y)!==id||edgeD([x,y],pl)<9||(id==='B'&&edgeD([x,y],MATAF)<9))continue;return{x,y}}return{x:SECT[id].c[0],y:SECT[id].c[1]}}
+const PORTS=[...DATA.gates.filter(g=>g.floor==='G').map(g=>({x:g.x,y:g.y})),...['F','G','H','I'].map(id=>{const sc=SECT[id],p=sc.poly.reduce((a,b)=>Math.hypot(b[0]-KAABA[0],b[1]-KAABA[1])>Math.hypot(a[0]-KAABA[0],a[1]-KAABA[1])?b:a);return{x:p[0]+(sc.c[0]-p[0])*.15,y:p[1]+(sc.c[1]-p[1])*.15}})];
+/* density monitor circles = gathering points; agents drift toward them, each circle counts the dots inside its radius */
+const MON=AGM.monitors,MONS=[];
+(function(){const pins=[...DATA.gates.filter(g=>g.floor==='G'),...DATA.facilities.filter(x=>x.floor==='G')],R=MON.r;
+ Object.keys(MON.count).forEach(id=>{const s=SECT[id],pl=id==='A'?MATAF:id==='B'?RING:s.poly,st=MON.step[id],xs=pl.map(q=>q[0]),ys=pl.map(q=>q[1]),cand=[];let row=0;
+  for(let y=Math.min(...ys)+st/2;y<Math.max(...ys);y+=st*.866,row++)for(let x=Math.min(...xs)+(row%2?st/2:0)+st/4;x<Math.max(...xs);x+=st){const q=[x,y];
+   if(inSec(x,y)!==id||edgeD(q,pl)<R+6)continue;if(id==='B'&&edgeD(q,MATAF)<R+6)continue;
+   if(Math.hypot(x-s.c[0],y-s.c[1])<s.r+R+6)continue;if(Math.hypot(x-KAABA[0],y-KAABA[1])<R+48)continue;if(pins.some(g=>Math.hypot(g.x-x,g.y-y)<R+16))continue;cand.push({x,y})}
+  const pick=[];while(pick.length<MON.count[id]&&cand.length){let best=0,bd=-1;cand.forEach((c,i)=>{const d=pick.length?Math.min(...pick.map(p=>Math.hypot(p.x-c.x,p.y-c.y))):Math.hypot(c.x-s.c[0],c.y-s.c[1]);if(d>bd){bd=d;best=i}});pick.push(cand.splice(best,1)[0])}
+  pick.forEach(p=>MONS.push({x:+p.x.toFixed(1),y:+p.y.toFixed(1),r:R,cap:MON.cap,z:id,n:0,per:25+Math.random()*40,ph:Math.random()*6.3}))})})();
+const monW=m=>.12+.88*(.5+.5*Math.sin(performance.now()/1000/m.per+m.ph));
+function hotTarget(z){const hs=MONS.filter(m=>m.z===z);if(!hs.length||Math.random()>.75)return null;const t=hs.reduce((a,m)=>a+monW(m),0);let r=Math.random()*t,h=hs[0];for(const m of hs){if((r-=monW(m))<=0){h=m;break}}
+ for(let i=0;i<30;i++){const a=Math.random()*6.283,d=Math.sqrt(Math.random())*h.r*.85,x=h.x+Math.cos(a)*d,y=h.y+Math.sin(a)*d;if(inSec(x,y)===z)return{x,y}}return null}
+const gM=el('g',{id:'mons'});svg.insertBefore(gM,gA);
+function drawMons(){gM.innerHTML=MONS.map((m,i)=>`<g data-m="${i}" class="hit"><title></title><circle class="mr mg" cx="${m.x}" cy="${m.y}" r="${m.r}" fill="${C.ok}" fill-opacity=".16" stroke="${C.ok}" stroke-width="2" stroke-dasharray="5 4"/><circle class="mr mb" cx="${m.x}" cy="${m.y}" r="${m.r}" fill="${C.busy}" fill-opacity=".2" stroke="${C.busy}" stroke-width="2.4" stroke-dasharray="5 4" style="opacity:0"/></g>`).join('')}
+const monBusy=m=>m.n>m.cap;
+function countMons(){MONS.forEach(m=>{m.n=0});AG.list.forEach(a=>{if(a.mode==='gone')return;MONS.forEach(m=>{if((a.x-m.x)**2+(a.y-m.y)**2<=m.r*m.r)m.n++})});
+ gM.querySelectorAll('[data-m]').forEach(g=>{const m=MONS[+g.dataset.m];const bz=monBusy(m);g.querySelector('.mb').style.opacity=bz?1:0;g.querySelector('.mg').style.opacity=bz?0:1;g.firstChild.textContent=`دائرة رصد في القطاع ${L(SECT[m.z])}: ${fmt(m.n)} من حد ${fmt(m.cap)} (محاكاة)`})}
+const monCount=z=>{const c={ok:0,busy:0};MONS.filter(m=>m.z===z).forEach(m=>c[monBusy(m)?'busy':'ok']++);return c};
+const ZB={A:1.3,D:.8,B:.8,E:3.6,C:1.7};
+/* capacity pressure: a sector already over its capacity attracts fewer new people, so crowds spread out over time */
+const press=id=>{const c=AGM.caps[id];return Math.max(.12,Math.min(1.6,1.4-(AG.counts[id]||0)/c))};
+const attr=id=>(AGM.caps[id]*Math.pow(clampP(pctAt('G',id,curMin))/100,3)*(ZB[id]||1)+.3)*press(id);
+function pickZone(not){const w=AGZ.filter(z=>z!==not).map(z=>[z,attr(z)]),t=w.reduce((a,b)=>a+b[1],0);let r=Math.random()*t;for(const[z,v]of w){if((r-=v)<=0)return z}return w[0][0]}
+/* population changes gradually between about 600 and 700 (time-of-day level + two slow waves).
+   People enter and leave in black/white pairs, so black always equals white. */
+function popTarget(){const tc=AGZ.reduce((a,z)=>a+AGM.caps[z],0),m=AGZ.reduce((a,z)=>a+AGM.caps[z]*clampP(pctAt('G',z,curMin)),0)/tc;
+ const T=performance.now()/1000,base=630+40*Math.min(1,Math.max(0,(m-30)/50)),osc=40*Math.sin(T/75)+18*Math.sin(T/29+1.3);return FT.G}/* fixed trial count for the ground floor; base/osc kept only for reference */
+/* movement patterns: tawaf = counter-clockwise circles round the Kaaba on several lanes; sa'i = back and forth inside the Mas'a only;
+   expansions and plazas = pedestrians who walk, pause, gather and move to connected zones. Illustrative only. */
+const ADJ={A:['B'],B:['A','C','D','E','H'],C:['B','G','H'],D:['B','I'],E:['B','F','G'],F:['E','I'],G:['E','C','H'],H:['C','G','B'],I:['D','F']};
+const ringOK=(rho,z)=>{for(let i=0;i<60;i++){const t=i/60*6.2832;if(inSec(KAABA[0]+rho*Math.cos(t),KAABA[1]+rho*Math.sin(t))!==z)return false}return true};
+const BAND={};['A','B'].forEach(z=>{let lo=null,hi=null;for(let r=24;r<260;r+=2){if(ringOK(r,z)){if(lo==null)lo=r;hi=r}else if(lo!=null)break}BAND[z]=lo==null||hi-lo<14?null:[Math.max(lo+4,z==='A'?30:0),hi-5]});
+const DP=SECT.D.poly;
+function spanAt(y){const xs=[];for(let i=0,j=DP.length-1;i<DP.length;j=i++){const[a0,a1]=DP[j],[b0,b1]=DP[i];if((a1>y)!==(b1>y))xs.push(a0+(y-a1)/(b1-a1)*(b0-a0))}xs.sort((p,q)=>p-q);return xs.length>=2?[xs[0],xs[xs.length-1]]:null}
+const SAI={top:MARWA[1]+16,bot:SAFA[1]-18};
+const saiX=(y,f)=>{const sp=spanAt(y)||[1000,1040],m=(sp[0]+sp[1])/2,h=Math.max(4,(sp[1]-sp[0])/2-7);return m+f*h};
+const laneF=dir=>(dir>0?1:-1)*(.12+Math.random()*.45);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const crossesMataf=(x0,y0,x1,y1)=>{for(let k=1;k<12;k++){const t=k/12;if(pip([x0+(x1-x0)*t,y0+(y1-y0)*t],MATAF))return true}return false};
+function setTarget(a,t){a.tx=t.x;a.ty=t.y;
+ if(a.z!=='A'&&a.next!=='tawaf'&&!pip([a.x,a.y],MATAF)&&crossesMataf(a.x,a.y,t.x,t.y)){a.arc={rho:Math.max(Math.hypot(a.x-KAABA[0],a.y-KAABA[1]),BAND.A?BAND.A[1]+40:130),th:Math.atan2(t.y-KAABA[1],t.x-KAABA[0])}}else a.arc=null}
+function planZone(a,z){const same=z===a.z;a.z=z;a.next=null;
+ if(z==='A'||(z==='B'&&BAND.B&&Math.random()<.45)){const bd=BAND[z]||BAND.A,rho=rnd(bd[0],bd[1]),th=Math.atan2(a.y-KAABA[1],a.x-KAABA[0]);a.next='tawaf';a.band=z;a.mode='go';setTarget(a,{x:KAABA[0]+rho*Math.cos(th),y:KAABA[1]+rho*Math.sin(th)});return}
+ if(z==='D'){const top=Math.abs(a.y-SAI.top)<Math.abs(a.y-SAI.bot),y0=top?SAI.top:SAI.bot;a.dir=top?1:-1;a.f=laneF(a.dir);a.next='sai';a.mode='go';setTarget(a,{x:saiX(y0,a.f),y:y0});return}
+ a.mode=same?'in':'go';setTarget(a,hotTarget(z)||randIn(z,same?a:null))}
+function startTawaf(a){const bd=BAND[a.band]||BAND.A;a.mode='tawaf';a.rho=Math.hypot(a.x-KAABA[0],a.y-KAABA[1]);a.th=Math.atan2(a.y-KAABA[1],a.x-KAABA[0]);a.rhoT=Math.max(bd[0],Math.min(bd[1],a.rho));a.v=rnd(8,17);a.left=rnd(1.2,2.4)*2*Math.PI*a.rho/a.v}
+function startSai(a){a.mode='sai';a.v=rnd(9,19);a.legs=1+Math.floor(Math.random()*3);a.fT=a.f}
+function mkAgent(col,zone,fromPort){const a={id:++AG.uid,col,z:zone,sp:rnd(8,22),ph:Math.random()*6.3,wf:.5+Math.random(),wait:0,mode:'in',sec:null};
+ if(fromPort){const pt=PORTS[Math.floor(Math.random()*PORTS.length)];a.x=pt.x+(Math.random()-.5)*8;a.y=pt.y+(Math.random()-.5)*8;a.z=null;planZone(a,zone);if(a.mode==='in')a.mode='go';a.entering=true}
+ else if(zone==='A'||(zone==='B'&&BAND.B&&Math.random()<.45)){const bd=BAND[zone]||BAND.A,rho=rnd(bd[0],bd[1]),th=Math.random()*6.283;a.x=KAABA[0]+rho*Math.cos(th);a.y=KAABA[1]+rho*Math.sin(th);a.band=zone;startTawaf(a);a.left*=Math.random()}
+ else if(zone==='D'){a.y=rnd(SAI.top,SAI.bot);a.dir=Math.random()<.5?1:-1;a.f=laneF(a.dir);a.x=saiX(a.y,a.f);startSai(a)}
+ else{const p=randIn(zone);a.x=p.x;a.y=p.y;a.wait=Math.random()*3;setTarget(a,hotTarget(zone)||randIn(zone,a))}
+ a.el=el('circle',{r:2.7,fill:col==='b'?'#141414':'#ffffff',stroke:col==='b'?'#ffffff':'#2a2a2a','stroke-width':.7,cx:a.x.toFixed(1),cy:a.y.toFixed(1)},gA);
+ if(fromPort){a.el.style.opacity=0;requestAnimationFrame(()=>{a.el.style.transition='opacity .8s';a.el.style.opacity=1})}
+ AG.list.push(a);return a}
+function initAgents(){AG.list.forEach(a=>a.el.remove());AG.list=[];predReset();AG.entered=0;AG.exited=0;AG.hist=[];const n0=popTarget()&~1;for(let i=0;i<n0;i++)mkAgent(i%2?'w':'b',pickZone());countAgents();snapHist()}
+function goExit(a){const ps=PORTS.slice().sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y)).slice(0,3),pt=ps[Math.floor(Math.random()*ps.length)];a.mode='exit';a.next=null;a.wait=0;setTarget(a,pt)}
+function decide(a){const pop=agAlive(),tgt=popTarget(),fin=a.mode==='tawaf'||a.mode==='sai',from=a.z;
+ let exitP=from==='D'?.3:['F','G','H','I'].includes(from)?.12:.04;exitP*=pop>tgt+3?2.4:pop<tgt-3?.25:1;
+ a.wait=fin?0:rnd(.8,5);
+ if(from!=='A'&&pop>AGM.min+4&&Math.random()<exitP){goExit(a);return}
+ let z=from;
+ if(from==='A'){if(Math.random()<.4*Math.min(1,press('D')+.3))z='D';else{const nb=['B','C','E','H'],w=nb.map(q=>[q,attr(q)]),t=w.reduce((x,y)=>x+y[1],0);let r=Math.random()*t;z='B';for(const[q,v]of w){if((r-=v)<=0){z=q;break}}}}
+ else if(from==='D')z=Math.random()<.5?'I':'B';
+ else if(Math.random()<Math.min(.7,.16+.5*Math.max(0,(AG.counts[from]||0)/AGM.caps[from]-1))){const nb=ADJ[from]||AGZ,w=nb.map(q=>[q,attr(q)*(q==='A'?1.1:1)]),t=w.reduce((x,y)=>x+y[1],0);let r=Math.random()*t;z=nb[0];for(const[q,v]of w){if((r-=v)<=0){z=q;break}}}
+ planZone(a,z)}
+function stepAgents(dt){const T=performance.now()/1000;AG.t=(AG.t||0)+dt;
+ AG.list.forEach(a=>{if(a.mode==='gone')return;if(a.mode==='wx'){a.wt+=dt;return}
+  if(a.mode==='tawaf'){const bd=BAND[a.band]||BAND.A;if(Math.random()<dt*.08)a.rhoT=Math.max(bd[0],Math.min(bd[1],a.rho+rnd(-12,12)));a.rho+=(a.rhoT-a.rho)*Math.min(1,dt*.6);a.th-=a.v/a.rho*dt;
+   a.x=KAABA[0]+a.rho*Math.cos(a.th);a.y=KAABA[1]+a.rho*Math.sin(a.th);a.left-=dt;if(a.left<=0)decide(a);return}
+  if(a.mode==='sai'){a.y+=a.dir*a.v*dt;a.f+=(a.fT-a.f)*Math.min(1,dt*.8);
+   if(a.y<=SAI.top||a.y>=SAI.bot){a.y=Math.max(SAI.top,Math.min(SAI.bot,a.y));a.dir*=-1;a.fT=laneF(a.dir);if(--a.legs<=0){a.x=saiX(a.y,a.f);decide(a);return}}
+   a.x=saiX(a.y,a.f);return}
+  if(a.wait>0){a.wait-=dt;return}
+  if(a.arc){const r0=Math.hypot(a.x-KAABA[0],a.y-KAABA[1]),th=Math.atan2(a.y-KAABA[1],a.x-KAABA[0]);let d=a.arc.th-th;d=Math.atan2(Math.sin(d),Math.cos(d));
+   if(Math.abs(d)<.05){a.arc=null}else{const step=Math.sign(d)*Math.min(Math.abs(d),a.sp*dt/a.arc.rho),nr=r0+(a.arc.rho-r0)*Math.min(1,dt*1.5),nt=th+step;a.x=KAABA[0]+nr*Math.cos(nt);a.y=KAABA[1]+nr*Math.sin(nt);return}}
+  const dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy);
+  if(d<2){if(a.mode==='exit'){a.mode='wx';a.wt=0;return}
+   if(a.next==='tawaf'){startTawaf(a);return}if(a.next==='sai'){startSai(a);return}decide(a);return}
+  const v=Math.min(d,(a.mode==='in'?a.sp*.7:a.sp)*dt),ux=dx/d,uy=dy/d,wob=Math.sin(T*a.wf+a.ph)*.12;a.x+=(ux-uy*wob)*v;a.y+=(uy+ux*wob)*v});
+ pairExits();
+ AG.spawnT-=dt;const n=agAlive(),tg=popTarget();
+ if(AG.spawnT<=0&&n<=tg-2){mkAgent('b',pickZone(),true);mkAgent('w',pickZone(),true);AG.entered+=2;AG.spawnT=(n<tg-4?.35:1)+Math.random()*.9}else if(AG.spawnT<=0)AG.spawnT=.5}
+function vanish(a){a.mode='gone';AG.exited++;a.el.style.transition='opacity .7s';a.el.style.opacity=0;setTimeout(()=>{a.el.remove();AG.list=AG.list.filter(x=>x!==a)},750)}
+function pairExits(){const wb=AG.list.filter(a=>a.mode==='wx'&&a.col==='b'),ww=AG.list.filter(a=>a.mode==='wx'&&a.col==='w'),k=Math.min(wb.length,ww.length);
+ for(let i=0;i<k;i++){vanish(wb[i]);vanish(ww[i]);mkAgent('b',pickZone(),true);mkAgent('w',pickZone(),true);AG.entered+=2}
+ const extra=wb.length>k?wb.slice(k):ww.slice(k);if(!extra.length)return;const oc=extra[0].col==='b'?'w':'b';
+ const need=extra.filter(a=>a.wt>1.5).length-AG.list.filter(a=>a.mode==='exit'&&a.col===oc).length;if(need<=0)return;
+ const p=extra[0],cand=AG.list.filter(a=>a.col===oc&&(a.mode==='in'||a.mode==='go')&&!a.next&&a.z!=='A').sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y));
+ cand.slice(0,need).forEach(goExit)}
+function countAgents(){const c={};AGZ.forEach(z=>c[z]=0);AG.list.forEach(a=>{if(a.mode==='gone'){if(a.sec)flow(a.sec,null);a.sec=null;return}const ps=a.sec;a.sec=inSec(a.x,a.y);if(ps!==a.sec)flow(ps,a.sec);if(a.sec)c[a.sec]++});AG.counts=c;predSample();
+ const occ=DATA.occupancy.G=DATA.occupancy.G||{};AGZ.forEach(z=>occ[z]=c[z]);lastUpd=Date.now()}
+function snapHist(){const tot=AG.list.filter(a=>a.mode!=='gone').length;AG.hist.push({c:{...AG.counts},tot});if(AG.hist.length>37)AG.hist.shift()}
+function trendAg(id){const h=AG.hist,k=Math.min(6,h.length-1);if(k<1)return{d:0,t:'مستقر'};const now=AG.counts[id]||0,prev=h[h.length-1-k].c[id]||0,dd=now-prev,sec=k*5;
+ return{d:dd,t:dd>0?`يرتفع (+${fmt(dd)} خلال ${fmt(sec)} ثانية)`:dd<0?`ينخفض (−${fmt(-dd)} خلال ${fmt(sec)} ثانية)`:'مستقر'}}
+function surge(){const z=['E','C','B','A','G','H'][Math.floor(Math.random()*6)],mv=AG.list.filter(a=>a.mode==='in'||a.mode==='go').sort(()=>Math.random()-.5).slice(0,40);
+ mv.forEach(a=>{a.wait=Math.random()*1.5;planZone(a,z)});
+  say(`محاكاة إضافية: تتجه مجموعة من الأشخاص الافتراضيين نحو القطاع ${L(SECT[z])} (${SECT[z].name}).`,'راقب تغيّر العدد والنسبة واللون مع وصولهم. محاكاة برمجية فقط.')}
+
+/* ---------- people on the other floors: first floor 250, roof 120, basement 80 (trial numbers for the demo only) ----------
+   Each floor keeps its trial count: whoever leaves the floor (by lift, escalator or out of the Haram) is replaced at once by someone
+   arriving, always one black and one white together, so black = white and nobody is counted twice. Sa'i continues on the first-floor Mas'a. */
+const FT=AGM.floors,FT_ALL=Object.values(FT).reduce((a,b)=>a+b,0),UPF={};
+const AGF=f=>f==='G'||!!UPF[f];
+const upIds=f=>secsOn(f).filter(s=>!(f==='1'&&s.id==='A')).map(s=>s.id);
+function upZone(f,x,y){for(const id of upIds(f)){if(pip([x,y],SECT[id].poly)&&!(id==='B'&&pip([x,y],MATAF)))return id}return null}
+function upRand(f,id,near,rad){const pl=SECT[id].poly,xs=pl.map(q=>q[0]),ys=pl.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ for(let i=0;i<220;i++){let x,y;if(near&&i<120){x=near.x+(Math.random()-.5)*2*(rad||70);y=near.y+(Math.random()-.5)*2*(rad||70)}else{x=x0+Math.random()*(x1-x0);y=y0+Math.random()*(y1-y0)}
+  if(upZone(f,x,y)===id&&edgeD([x,y],pl)>=8&&!(id==='B'&&edgeD([x,y],MATAF)<8))return{x,y}}return{x:SECT[id].c[0],y:SECT[id].c[1]}}
+/* each sector's pull changes slowly over time, so some sectors fill past capacity while others empty */
+const upW=(f,id)=>{const T=performance.now()/1000,h=[...(f+id)].reduce((a,c)=>a+c.charCodeAt(0)*7,0);return capOf(f,id)*Math.max(.15,1+.8*Math.sin(T/(35+h%31)+h))};
+function upPick(f,not){const ids=upIds(f).filter(z=>z!==not),w=ids.map(z=>upW(f,z)),t=w.reduce((a,b)=>a+b,0);let r=Math.random()*t;for(let i=0;i<ids.length;i++){if((r-=w[i])<=0)return ids[i]}return ids[0]}
+const upAlive=U=>U.list.filter(a=>a.mode!=='gone').length,upCol=(U,c)=>U.list.filter(a=>a.mode!=='gone'&&a.col===c).length;
+const allPeople=()=>agAlive()+Object.values(UPF).reduce((a,U)=>a+upAlive(U),0);
+const VOID={};const voidOf=f=>VOID[f]||(VOID[f]=f==='R'||f==='B'?octPoly(130):MATAF);
+const crossVoid=(f,x0,y0,x1,y1)=>{const v=voidOf(f);for(let k=0;k<=16;k++){const t=k/16;if(pip([x0+(x1-x0)*t,y0+(y1-y0)*t],v))return true}return false};
+/* paths never cross the open courtyard / void: walk round it on an arc first, like on the ground floor */
+function upGo(a,t){a.tx=t.x;a.ty=t.y;a.wp=null;a.arc=null;if(crossVoid(a.fl,a.x,a.y,t.x,t.y)){const r0=Math.hypot(a.x-KAABA[0],a.y-KAABA[1]),rt=Math.hypot(t.x-KAABA[0],t.y-KAABA[1]);a.arc={rho:Math.max(r0,rt,a.fl==='1'?125:150),th:Math.atan2(t.y-KAABA[1],t.x-KAABA[0])}}}
+function upTarget(a){const U=UPF[a.fl],h=U.hot[a.z];upGo(a,h&&Math.random()<.6?upRand(a.fl,a.z,h,60):upRand(a.fl,a.z))}
+function upToZone(a,z){a.z=z;if(a.fl==='1'&&z==='D'){const top=Math.abs(a.y-SAI.top)<Math.abs(a.y-SAI.bot),y0=top?SAI.top:SAI.bot;a.dir=top?1:-1;a.f=laneF(a.dir);a.next='sai';a.mode='go';upGo(a,{x:saiX(y0,a.f),y:y0});return}a.next=null;a.mode='go';upTarget(a)}
+function upMk(f,col,z,arrive){const U=UPF[f],a={fl:f,col,z,sp:rnd(6,15),ph:Math.random()*6.3,wf:.5+Math.random(),wait:arrive?0:Math.random()*4,mode:'in',sec:null};
+ if(f==='1'&&z==='D'){a.y=rnd(SAI.top,SAI.bot);a.dir=Math.random()<.5?1:-1;a.f=laneF(a.dir);a.fT=a.f;a.v=rnd(9,19);a.legs=1+Math.floor(Math.random()*3);a.x=saiX(a.y,a.f);a.mode='sai'}
+ else{const acc=arrive?DATA.facilities.filter(x=>x.floor===f&&(x.t==='elev'||x.t==='esc')&&upZone(f,x.x,x.y)===z):[],p=acc.length?acc[Math.floor(Math.random()*acc.length)]:upRand(f,z);a.x=p.x+(acc.length?(Math.random()-.5)*10:0);a.y=p.y+(acc.length?(Math.random()-.5)*10:0);upTarget(a)}
+ a.el=el('circle',{r:2.7,fill:col==='b'?'#141414':'#ffffff',stroke:col==='b'?'#ffffff':'#2a2a2a','stroke-width':.7,cx:a.x.toFixed(1),cy:a.y.toFixed(1)},U.g);
+ if(arrive){a.el.style.opacity=0;requestAnimationFrame(()=>{a.el.style.transition='opacity .8s';a.el.style.opacity=1})}U.list.push(a);return a}
+function upInit(f){let U=UPF[f];if(!U){const g=el('g',{id:'up'+f,'pointer-events':'none'});svg.insertBefore(g,gL);U=UPF[f]={f,g,list:[],counts:{},hist:[],hot:{},hotT:0,swapT:2,entered:0,exited:0}}
+ U.list.forEach(a=>a.el.remove());U.list=[];U.hist=[];U.entered=0;U.exited=0;upIds(f).forEach(z=>U.hot[z]=upRand(f,z));
+ for(let i=0;i<FT[f];i++)upMk(f,i%2?'w':'b',upPick(f),false)}
+function upDecide(a){if(Math.random()<.22){upToZone(a,upPick(a.fl,a.z));return}a.mode='in';a.wait=rnd(1,6);upTarget(a)}
+function upLeave(a){a.mode='gone';const U=UPF[a.fl];U.exited++;a.el.style.transition='opacity .7s';a.el.style.opacity=0;setTimeout(()=>{a.el.remove();U.list=U.list.filter(x=>x!==a)},750)}
+function upSwap(U){const pick=c=>{const l=U.list.filter(a=>a.mode!=='gone'&&a.col===c);return l[Math.floor(Math.random()*l.length)]},b=pick('b'),w=pick('w');if(!b||!w)return;
+ upLeave(b);upLeave(w);upMk(U.f,'b',upPick(U.f),true);upMk(U.f,'w',upPick(U.f),true);U.entered+=2}
+function upStep(dt){const T=performance.now()/1000;Object.values(UPF).forEach(U=>{
+ U.hotT-=dt;if(U.hotT<=0){U.hotT=rnd(18,35);upIds(U.f).forEach(z=>{if(Math.random()<.5)U.hot[z]=upRand(U.f,z)})}
+ U.swapT-=dt;if(U.swapT<=0){U.swapT=rnd(2,5)*Math.sqrt(250/FT[U.f]);upSwap(U)}
+ U.list.forEach(a=>{if(a.mode==='gone')return;
+  if(a.mode==='sai'){a.y+=a.dir*a.v*dt;a.f+=(a.fT-a.f)*Math.min(1,dt*.8);
+   if(a.y<=SAI.top||a.y>=SAI.bot){a.y=Math.max(SAI.top,Math.min(SAI.bot,a.y));a.dir*=-1;a.fT=laneF(a.dir);if(--a.legs<=0){a.x=saiX(a.y,a.f);upToZone(a,upPick(a.fl,'D'));return}}
+   a.x=saiX(a.y,a.f);return}
+  if(a.wait>0){a.wait-=dt;return}
+  if(a.arc){const r0=Math.hypot(a.x-KAABA[0],a.y-KAABA[1]),th=Math.atan2(a.y-KAABA[1],a.x-KAABA[0]);let dd=a.arc.th-th;dd=Math.atan2(Math.sin(dd),Math.cos(dd));
+   if(Math.abs(dd)<.04||!crossVoid(a.fl,a.x,a.y,a.tx,a.ty)){a.arc=null}else{const st=Math.sign(dd)*Math.min(Math.abs(dd),a.sp*dt/a.arc.rho),nr=r0+(a.arc.rho-r0)*Math.min(1,dt*1.5),nt=th+st;a.x=KAABA[0]+nr*Math.cos(nt);a.y=KAABA[1]+nr*Math.sin(nt);return}}
+  const t={x:a.tx,y:a.ty},dx=t.x-a.x,dy=t.y-a.y,d=Math.hypot(dx,dy);
+  if(d<2){if(a.next==='sai'){a.mode='sai';a.v=rnd(9,19);a.legs=1+Math.floor(Math.random()*3);a.fT=a.f;a.next=null;return}upDecide(a);return}
+  const v=Math.min(d,(a.mode==='in'?a.sp*.7:a.sp)*dt),ux=dx/d,uy=dy/d,wob=Math.sin(T*a.wf+a.ph)*.12;a.x+=(ux-uy*wob)*v;a.y+=(uy+ux*wob)*v})})}
+function upCount(){Object.values(UPF).forEach(U=>{const c={};upIds(U.f).forEach(z=>c[z]=0);U.list.forEach(a=>{if(a.mode==='gone'){a.sec=null;return}a.sec=upZone(U.f,a.x,a.y);if(a.sec)c[a.sec]++});U.counts=c;
+ const occ=DATA.occupancy[U.f]=DATA.occupancy[U.f]||{};upIds(U.f).forEach(z=>{if((OVR[U.f]||{})[z]==null)occ[z]=c[z]})})}
+function upHist(){Object.values(UPF).forEach(U=>{U.hist.push({...U.counts});if(U.hist.length>37)U.hist.shift()})}
+function upSurge(f){const U=UPF[f],z=upIds(f)[Math.floor(Math.random()*upIds(f).length)];U.list.filter(a=>a.mode==='in'||a.mode==='go').sort(()=>Math.random()-.5).slice(0,Math.round(FT[f]*.25)).forEach(a=>{a.wait=Math.random()*1.5;upToZone(a,z)});
+ say(`محاكاة إضافية: تتجه مجموعة من الأشخاص الافتراضيين نحو القطاع ${L(SECT[z])} (${SECT[z].name}) في ${floorName(f)}.`,'راقب تغيّر العدد والنسبة واللون مع وصولهم. محاكاة برمجية فقط.')}
+function trendOf(f,id){if(f==='G')return trendAg(id);const U=UPF[f];if(!U)return{d:0,t:'مستقر'};const h=U.hist,k=Math.min(6,h.length);if(k<1)return{d:0,t:'مستقر'};const now=U.counts[id]||0,prev=h[h.length-k][id]||0,dd=now-prev,sec=k*5;
+ return{d:dd,t:dd>0?`يرتفع (+${fmt(dd)} خلال ${fmt(sec)} ثانية)`:dd<0?`ينخفض (−${fmt(-dd)} خلال ${fmt(sec)} ثانية)`:'مستقر'}}
+const histPctOf=(f,id)=>f==='G'?histPct(id):[...UPF[f].hist.map(h=>(h[id]||0)/capOf(f,id)*100),(UPF[f].counts[id]||0)/capOf(f,id)*100];
+const histAllOf=f=>{if(f==='G')return histAll();const ids=upIds(f),tc=ids.reduce((a,z)=>a+capOf(f,z),0),g=c=>ids.reduce((a,z)=>a+(c[z]||0),0)/tc*100;return[...UPF[f].hist.map(g),g(UPF[f].counts)]};
+let agLast=null,agAcc=0,histAcc=0,panAcc=0;
+function agLoop(ts){if(agLast==null)agLast=ts;let dt=Math.min(.05,(ts-agLast)/1000);agLast=ts;
+ if(!paused){stepAgents(dt);agAcc+=dt;histAcc+=dt;panAcc+=dt;
+  upStep(dt);
+  if(agAcc>=.25){agAcc=0;countAgents();countMons();upCount();if(AGF(floor)){compute();paintOcc()}}
+  if(histAcc>=5){histAcc=0;snapHist();upHist()}
+  if(panAcc>=1){panAcc=0;if(AGF(floor))livePanel()}}
+ if(UPF[floor])UPF[floor].list.forEach(a=>{a.el.setAttribute('cx',a.x.toFixed(1));a.el.setAttribute('cy',a.y.toFixed(1))});
+ Object.values(UPF).forEach(U=>{U.g.style.display=floor===U.f?'':'none'});
+ if(floor==='G')AG.list.forEach(a=>{a.el.setAttribute('cx',a.x.toFixed(1));a.el.setAttribute('cy',a.y.toFixed(1))});
+ gA.style.display=floor==='G'?'':'none';gM.style.display=floor==='G'?'':'none';const lm=document.getElementById('lgmon');if(lm)lm.style.display=floor==='G'?'':'none';const lg=document.getElementById('lgag');if(lg)lg.style.display=AGF(floor)?'':'none';
+ requestAnimationFrame(agLoop)}
+function chartHist(vals,lbl){const W=300,Hh=78,N=Math.max(2,vals.length),X=i=>i/(N-1)*W,Y=v=>Hh-6-Math.min(v,160)/160*(Hh-14);
+ const d=vals.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(''),cur=vals[vals.length-1]||0,c=cur>100?C.busy:C.ok;
+ return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="منحنى الإشغال"><line x1="0" x2="${W}" y1="${Y(100)}" y2="${Y(100)}" stroke="${C.busy}" stroke-width="1" stroke-dasharray="4 3" opacity=".7"/><text x="4" y="${Y(100)-3}" font-size="9" fill="${C.busy}" direction="ltr" text-anchor="start">100%</text><path d="${d}" fill="none" stroke="${C.brand}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="${X(vals.length-1)}" cy="${Y(cur)}" r="5" fill="${c}" stroke="#fff" stroke-width="2"/></svg><div class="cx"><span>${lbl}</span><span>${'الآن'}</span></div>`}
+const histPct=id=>[...AG.hist.map(h=>(h.c[id]||0)/AGM.caps[id]*100),(AG.counts[id]||0)/AGM.caps[id]*100];
+const histAll=()=>{const tc=AGZ.reduce((a,z)=>a+AGM.caps[z],0),f=c=>AGZ.reduce((a,z)=>a+(c[z]||0),0)/tc*100;return[...AG.hist.map(h=>f(h.c)),f(AG.counts)]};
+function chartSvg(fn,cur){const W=300,Hh=78,pts=[];for(let dt=-180;dt<=180;dt+=10)pts.push([dt,dt===0?cur:fn(dt)]);
+ const X=dt=>(dt+180)/360*W,Y=v=>Hh-6-Math.min(v,130)/130*(Hh-14),pa=pts.filter(p=>p[0]<=0),fu=pts.filter(p=>p[0]>=0),d=a=>a.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(''),c=cur>100?C.busy:C.ok;
+ return `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="منحنى الإشغال"><line x1="0" x2="${W}" y1="${Y(100)}" y2="${Y(100)}" stroke="${C.busy}" stroke-width="1" stroke-dasharray="4 3" opacity=".7"/><text x="4" y="${Y(100)-3}" font-size="9" fill="${C.busy}" direction="ltr" text-anchor="start">100%</text><line x1="${W/2}" x2="${W/2}" y1="4" y2="${Hh-4}" stroke="#C9CECB" stroke-width="1"/><path d="${d(pa)}" fill="none" stroke="${C.brand}" stroke-width="2.2" stroke-linejoin="round"/><path d="${d(fu)}" fill="none" stroke="${C.brand}" stroke-width="2" stroke-dasharray="5 4" opacity=".75"/><circle cx="${W/2}" cy="${Y(cur)}" r="5" fill="${c}" stroke="#fff" stroke-width="2"/></svg><div class="cx"><span>-3h</span><span>${'الآن'}</span><span>+3h</span></div>`}
+function floorAvgAt(dt){const R=floorRows(floor);const cap=R.reduce((a,x)=>a+x.o.cap,0);return R.reduce((a,x)=>a+x.o.cap*(dt>0?forecast(floor,x.s.id,dt):SC*clampP(pctAt(floor,x.s.id,(curMin+dt+1440)%1440)+(BOOST[floor+'|'+x.s.id]||0))),0)/cap}
+const flashSet=(e,v)=>{if(!e||e.textContent===v)return;const was=e.textContent!=='';e.textContent=v;if(was){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}};
+function renderPanel(){
+ const F=floorName(floor);
+ if(sel){const s=SECT[sel],o=occOf(floor,s.id),st=stateOf(o),c=st?C[st]:'#6F7471',b=BASIS[s.basis],pin=(OVR[floor]||{})[s.id]!=null;
+  panel.innerHTML=grab(`القطاع ${L(s)} · ${H(s.name)}`,st?LV[st].av:'')+`<div class="pb">
+   <div class="ph"><span class="badge" style="border-color:${c};color:${c}">${L(s)}</span><div><h2>${H(s.name)}</h2><p>${F}${s.note?' · '+H(s.note):''}</p></div><button class="x" id="close" aria-label="إغلاق">✕</button></div>
+   <div><span class="basis ${b[0]}">${b[1]}</span> <span class="basis prop">الحرف مقترح</span> <span class="basis unk">بيانات محاكاة</span></div>
+   <div class="row"><span>${AGF(floor)?'عدد الأشخاص الحالي (محسوب من النقاط)':'عدد الأشخاص التقديري'}</span><b id="ppl"></b></div>
+   <div class="row"><span>${AGF(floor)?'السعة الاستيعابية (تجريبية مصغرة)':'السعة القصوى'}</span><b>${o?fmt(o.cap):'—'}</b></div>
+   <div class="row"><span>نسبة الإشغال</span><b id="pct"></b></div>
+   <div class="meter"><i id="mt"></i><s style="inset-inline-start:80%"></s><s></s></div>
+   <div class="row"><span>مستوى الازدحام</span><b><span class="pill" id="st"></span></b></div>
+   <div class="row"><span>${AGF(floor)?'حالة المنطقة':'توفر المساحة'}</span><b id="av"></b></div>
+   <div class="row"><span>السعة المتبقية تقريبًا</span><b id="rem"></b></div>
+   <div class="row"><span>${AGF(floor)?'اتجاه التغير في العدد':'المتوقع بعد ٣٠ دقيقة'}</span><b id="fc"></b></div>
+   ${cellsOf(floor,s.id).length?'<div class="row"><span>المناطق الداخلية (تظهر عند التكبير)</span><b id="cells"></b></div>':''}
+   ${floor==='G'&&MONS.some(m=>m.z===s.id)?'<div class="row"><span>دوائر رصد الكثافة في القطاع</span><b id="monsr"></b></div>':''}
+   <div class="row"><span>وقت البيانات</span><b id="tm"></b></div>
+   <div class="chart"><span>${AGF(floor)?'الإشغال خلال آخر ٣ دقائق (من حركة الأشخاص، محاكاة)':'منحنى الإشغال: ٣ ساعات ماضية و٣ قادمة (متقطع = توقع)، محاكاة'}</span><div id="chart"></div></div>
+   <p class="small" id="ago"></p>
+   ${pin?'<p class="pin-note">القيمة مثبتة يدويًا. <button class="btn" id="unpin">عودة للمحاكاة</button></p>':''}
+   ${AGF(floor)?'<p class="small">العدد هنا محسوب من مواقع النقاط داخل حدود القطاع، والسعة تجريبية مصغرة لشرح الفكرة.</p>':''}
+   ${o&&!AGF(floor)?`<label class="sl">تجربة يدوية لنسبة الإشغال<input type="range" id="rng" min="0" max="130" value="${o.pct}"></label>`:''}
+   <p class="small">الأخضر: العدد ضمن السعة الاستيعابية أو يساويها. الأحمر: العدد تجاوز السعة. مستوى الازدحام بالنص: منخفض أقل من ${fmt(TH.mid)}٪، متوسط من ${fmt(TH.mid)}٪ حتى ١٠٠٪، مرتفع عند تجاوز السعة. الأرقام محاكاة تجريبية تتغير مع الوقت، ولا يوجد اتصال بكاميرات المسجد الحرام.</p>
+  </div>`;livePanel();return}
+ if(selF){const d=selF;panel.innerHTML=grab(H(d.title),d.sub)+`<div class="pb"><div class="ph"><span class="badge" style="border-color:${d.col};color:${d.col};border-radius:12px"><svg viewBox="0 0 24 24" width="22" height="22" style="color:${d.col}">${d.icon}</svg></span><div><h2>${H(d.title)}</h2><p>${H(d.sub)}</p></div><button class="x" id="close" aria-label="إغلاق">✕</button></div>${d.rows}</div>`;return}
+ const list=secsOn(floor).filter(s=>!(floor==='1'&&s.id==='A'));
+ panel.innerHTML=grab(`قطاعات ${F}`,'')+`<div class="pb">
+  <div><h2>قطاعات ${F}</h2><p class="small">اضغط على قطاع أو باب أو رمز في الخريطة لعرض تفاصيله.</p></div>
+  <div class="sim"><div class="simtop"><span class="live" id="live"><i></i><span id="livet"></span></span><b class="clock" id="clock"></b></div>
+   <p class="small" id="nextp"></p>
+      <p class="small" id="ago"></p>
+</div>
+  <div class="stats" id="stats"></div>
+  <ul class="slg"><li><i style="background:#3FA66B"></i>أخضر: مساحة متاحة</li><li><i style="background:#D04A3F"></i>أحمر: ازدحام مرتفع</li>${AGF(floor)?'<li><span class="pd"><b style="background:#141414"></b><b style="background:#fff"></b></span>النقاط: أشخاص افتراضيون متحركون</li>':''}</ul>
+  <p class="small snote">محاكاة تجريبية ببيانات افتراضية، دون اتصال بالكاميرات.</p>
+  <div class="chart"><span>${AGF(floor)?'إشغال الدور خلال آخر ٣ دقائق (من حركة الأشخاص، محاكاة)':'متوسط إشغال الدور: ٣ ساعات ماضية و٣ قادمة (متقطع = توقع)، محاكاة'}</span><div id="fchart"></div></div>
+  <div class="qs">${(floor==='G'?DEF_CHIPS:['أين الازدحام الأعلى الآن؟','ما أقل القطاعات إشغالًا؟','أين أجد مساحة متاحة للصلاة؟','ما الوضع العام الآن؟','متى يخف الزحام؟']).map(q=>`<button data-q="${q}">${q}</button>`).join('')}</div>
+  <ul class="list">${list.map(s=>`<li><button data-sel="${s.id}"><span class="l">${L(s)}</span><span class="nm">${H(s.name)}<small></small></span><em></em></button></li>`).join('')}</ul>
+  ${DATA.floors.find(f=>f.id===floor).schematic?'<p class="small">هذا الدور مخطط تخطيطي مبسط. لا توجد أبواب أو مرافق محددة له في المراجع، لذلك لا تظهر رموز.</p>':''}
+  <div class="acts"><button class="btn p" id="shuffle">محاكاة تغيير الإشغال</button><button class="btn" id="reset">استعادة القيم</button></div>
+  <details><summary>المراجع ومستوى الدقة</summary><ul>
+   <li>${H(DATA.floors.find(f=>f.id===floor).ref)}</li>
+   ${DATA.facilitySource[floor]?`<li>${H(DATA.facilitySource[floor])}</li>`:''}
+   <li>القطاعات ذات الإطار المتقطع تقسيم تجريبي مقترح، والحروف كلها مقترحة.</li>
+   <li>رقم الباب بإطار متقطع يحتاج تحققًا.</li></ul></details>
+  <details><summary>عن بيانات المحاكاة</summary><ul><li>${H(AGM.note)} ${H(AGM.capsNote)}.</li><li>${H(MON.note)}</li><li>${H(SIM.label)}</li><li>${H(SIM.model)}</li><li>${H(SIM.prayerNote)}</li><li>${H(DET.note)}</li><li>السعات القصوى تقديرية للتجربة. في المرحلة الثانية يمكن استبدال المحاكاة بتقديرات من كاميرات معتمدة بعد الحصول على الموافقات الرسمية.</li></ul></details>
+  <details><summary>غير محدد على الخريطة</summary><ul>${DATA.unplaced.map(u=>`<li>${H(u)}</li>`).join('')}</ul></details>
+ </div>`;livePanel();
+}
+function livePanel(){const q=x=>document.getElementById(x),T=simTxt();
+ const lg=q('lgt');if(lg)lg.textContent=`محاكاة: ${T.clock} بتوقيت مكة`;
+ if(selF)return;
+ if(sel){const s=SECT[sel],o=occOf(floor,s.id);if(!o||!q('pct'))return;const st=stateOf(o),c=C[st],fc=forecast(floor,s.id,30);
+  flashSet(q('ppl'),fmt(o.n)+' شخص');flashSet(q('pct'),pctTxt(o));q('chart').innerHTML=AGF(floor)?chartHist(histPctOf(floor,s.id),'-٣ د'):chartSvg(dt=>dt>0?forecast(floor,s.id,dt):SC*clampP(pctAt(floor,s.id,(curMin+dt+1440)%1440)+(BOOST[floor+'|'+s.id]||0)),o.pct);q('mt').style.width=Math.min(o.pct,100)+'%';q('mt').style.background=c;
+  q('st').textContent=lvOf(o);q('st').style.background=c;q('av').textContent=LV[st].av;
+  flashSet(q('rem'),fmt(Math.max(0,o.cap-o.n))+' شخص');flashSet(q('fc'),AGF(floor)?trendOf(floor,s.id).t:`${fmt(fc)}٪ (${trendTxt(o.pct,fc)})`);q('tm').textContent=T.clock+(simMin!=null?' (معاينة)':'');if(q('monsr')){const mc=monCount(s.id);flashSet(q('monsr'),`${fmt(mc.ok)} خضراء، ${fmt(mc.busy)} حمراء`)}if(q('cells')){const cc=cellCount(floor,s.id);q('cells').textContent=`${fmt(cc.ok)} متاحة، ${fmt(cc.busy)} مزدحمة`}
+  const bd=document.querySelector('.ph .badge');if(bd)bd.style.cssText=`border-color:${c};color:${c}`;
+  const r=q('rng');if(r&&document.activeElement!==r)r.value=o.pct;q('grab').querySelector('em').textContent=LV[st].av;showAgo();return}
+ if(!q('clock'))return;
+ q('clock').textContent=T.clock;q('livet').textContent=T.live;q('live').classList.toggle('paused',(simMin!=null&&!demo)||paused);q('nextp').textContent=T.next;
+ q('stats').innerHTML=statsHtml();if(floorRows(floor).length){const R=floorRows(floor),cap=R.reduce((a,x)=>a+x.o.cap,0);q('fchart').innerHTML=AGF(floor)?chartHist(histAllOf(floor),'-٣ د'):chartSvg(floorAvgAt,R.reduce((a,x)=>a+x.o.n,0)/cap*100)}showAgo();
+ panel.querySelectorAll('.list [data-sel]').forEach(b=>{const o=occOf(floor,b.dataset.sel),st=stateOf(o),c=st?C[st]:'#6F7471',l=b.querySelector('.l');l.style.borderColor=c;l.style.color=c;
+  flashSet(b.querySelector('em'),pctTxt(o));b.querySelector('small').textContent=o?(AGF(floor)?`${fmt(o.n)} من ${fmt(o.cap)} · ${LV[st].av}`:`${fmt(o.n)} شخص · ${lvOf(o)}`):'لا توجد بيانات'});
+ q('grab').querySelector('em').textContent=grabSum(counts(floor))}
+function tick(){balance(2.5);compute();paintOcc();livePanel()}
+function stopDemo(){if(demo){clearInterval(demo);demo=null}}
+panel.addEventListener('click',e=>{const t=e.target;
+ if(t.closest('#grab')){panel.classList.toggle('open');return}
+ if(t.closest('#close')){sel=null;selF=null;gH.innerHTML='';drawSectors();renderPanel();return}
+ const s=t.closest('[data-sel]');if(s){select(s.dataset.sel,true);return}
+ if(t.closest('#unpin')){if(OVR[floor])delete OVR[floor][sel];tick();renderPanel();return}
+ const qb=t.closest('[data-q]');if(qb){document.getElementById('q').value=qb.dataset.q;ask(qb.dataset.q);return}
+ if(t.closest('#tlive')){stopDemo();simMin=null;tick();return}
+ if(t.closest('#tdemo')){if(demo){stopDemo();livePanel();return}simMin=Math.floor(curMin/10)*10;demo=setInterval(()=>{simMin=(simMin+8)%1440;tick()},450);tick();return}
+ if(t.closest('#shuffle')&&UPF[floor]){upSurge(floor);return}
+ if(t.closest('#reset')&&UPF[floor]){upInit(floor);upCount();compute();drawSectors();place();livePanel();return}
+ if(t.closest('#shuffle')&&floor==='G'){surge();return}
+ if(t.closest('#reset')&&floor==='G'){initAgents();compute();drawSectors();place();livePanel();return}
+ if(t.closest('#shuffle')){OVR[floor]=OVR[floor]||{};secsOn(floor).forEach(s=>{if(DATA.occupancy[floor][s.id]!=null)OVR[floor][s.id]=Math.round(20+Math.random()*75)});salt++;tick();return}
+ if(t.closest('#reset')){for(const k in OVR)delete OVR[k];salt=0;tick();return}});
+panel.addEventListener('input',e=>{if(e.target.id!=='rng'||!sel)return;const had=(OVR[floor]||{})[sel]!=null;setOcc(floor,sel,+e.target.value);if(!had)renderPanel()});
+function select(id,fly){sel=id;selF=null;gH.innerHTML='';drawSectors();place();renderPanel();if(id){panel.classList.add('open');if(fly){const s=SECT[id];focus(s.c[0],s.c[1],560)}}}
+
+/* occupancy API: pin a value (manual test or a future approved feed); circles update without redrawing the base map */
+function setOcc(f,id,pct){OVR[f]=OVR[f]||{};OVR[f][id]=pct;compute();if(f===floor){paintOcc();livePanel()}}
+
+/* ---------- gates / facilities details ---------- */
+function highlight(x,y,col){gH.innerHTML=`<g data-x="${x}" data-y="${y}"><circle class="pulse" r="12" fill="${col}" opacity=".4"/><circle r="17" fill="none" stroke="${col}" stroke-width="3"/></g>`;place()}
+function showGate(id,quiet){const g=DATA.gates.find(x=>x.id===id);sel=null;
+ const num=g.num?(g.numStatus==='ref'?H(g.num):`${H(g.num)} <span class="basis prop">يحتاج تحقق</span>`):'<span class="basis unk">غير محدد</span>';
+ selF={title:g.name,sub:`باب رئيسي · ${floorName(g.floor)}`,col:C.brand,icon:ICON.gate,rows:`<div class="row"><span>رقم الباب</span><b>${num}</b></div><div class="row"><span>الموقع</span><b><span class="basis ref">من دليل الإرشاد</span></b></div><p class="small">المصدر: ${H(g.src)}.</p>`};
+ drawSectors();highlight(g.x,g.y,C.brand);renderPanel();if(!quiet)panel.classList.add('open');return g}
+function inSector(x,y){const s=secsOn(floor).filter(s=>!(floor==='1'&&s.id==='A')).find(s=>pip([x,y],s.poly));return s}
+function pip(p,vs){let x=p[0],y=p[1],inside=false;for(let i=0,j=vs.length-1;i<vs.length;j=i++){const xi=vs[i][0],yi=vs[i][1],xj=vs[j][0],yj=vs[j][1];if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside}return inside}
+function showFac(i,quiet){const f=DATA.facilities[i];sel=null;const s=inSector(f.x,f.y);
+ selF={title:f.n,sub:`${CAT[f.t].l} · ${floorName(f.floor)}`,col:CAT[f.t].col,icon:ICON[f.t],rows:`<div class="row"><span>القطاع</span><b>${s?`${L(s)} · ${H(s.name)}`:'خارج القطاعات'}</b></div><div class="row"><span>الدور</span><b>${floorName(f.floor)}</b></div><div class="row"><span>دقة الموقع</span><b>${f.mock?'<span class="basis unk">موقع افتراضي غير موثق</span>':'<span class="basis prop">تقريبي من المرجع</span>'}</b></div><p class="small">${f.mock?'موقع تجريبي افتراضي لأغراض العرض فقط، وليس موقعًا فعليًا أو موثقًا لمحل حلاقة.':H(DATA.facilitySource[f.floor])}</p>`};
+ drawSectors();highlight(f.x,f.y,CAT[f.t].col);renderPanel();if(!quiet)panel.classList.add('open');return {f,s}}
+
+/* ---------- RUKN AI hook (rule based for now; locates, never routes) ---------- */
+const ans=document.getElementById('answer');
+function say(a,m){document.getElementById('anst').textContent=a;document.getElementById('ansm').textContent=m||'';ans.classList.add('on')}
+document.getElementById('ansx').onclick=()=>{ans.classList.remove('on');gH.innerHTML='';AIQ=null;CTX.pend=null;CTX.last=null;document.getElementById('alog').innerHTML='';document.getElementById('auq').textContent='';chips([])};
+const norm=s=>s.toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+const KEYS=[['when',/متي|when/],['high',/(اعلي|اكثر|اشد|highest|most).*(زدح|زحام|زحم|اشغال|كثاف|crowd)|(زدح|زحام|زحم|اشغال|كثاف|crowd).*(اعلي|اكثر|اشد|highest|most)/],['low',/اقل|ادني|اخف|هادي|lowest|least|less/],['summary',/الوضع|حاله|ملخص|احصا|اجمالي|كم عدد|summary|status|overview/],['barber',/حلاق|barber/],['wheel',/كرسي|كراسي|عربه|عربات|wheelchair/],['wc',/دوره|دورات|حمام|وضوء|toilet|wc|restroom/],['med',/صحي|طبي|اسعاف|هلال|مستشفي|clinic|medical/],['elev',/مصعد|مصاعد|elevator|lift/],['esc',/سلم|سلالم|درج|escalator|stairs/],['zam',/زمزم|zamzam/],['space',/صلا|مساحه|مكان|متاح|pray|space/],['busy',/زدح|زحام|زحم|crowd|busy/],['gate',/باب|بوابه|مدخل|gate|door/]];
+const innerTxt=id=>{if(floor==='G'){const mc=monCount(id);return mc.ok+mc.busy?` دوائر الرصد في القطاع: ${fmt(mc.ok)} خضراء و${fmt(mc.busy)} حمراء.`:''}if(!cellsOf(floor,id).length)return'';const c=cellCount(floor,id);return ` داخل القطاع: ${fmt(c.ok)} مناطق تتوفر فيها مساحة و${fmt(c.busy)} مزدحمة (تظهر عند التكبير).`};
+const secLine=x=>AGF(floor)?`${L(x.s)} ${x.s.name} ${fmt(x.o.n)} من ${fmt(x.o.cap)} (${fmt(x.o.pct)}٪)`:`${L(x.s)} ${x.s.name} ${fmt(x.o.pct)}٪`;
+function oldAsk(raw){const q=norm(raw.trim());if(!q)return;compute();AIQ=null;
+ const from=originOf(q)||(floor==='G'&&sel&&AGZ.includes(sel)?sel:null);
+ if(/توقع|تنبؤ|تنبا|سيتجاوز|يتجاوز|تتجاوز|predict|forecast/.test(q)&&!/خروج|اخرج|مخرج/.test(q)){runAI({k:'pred',z:from});return}
+ if(/خروج|اخرج|مخرج|اغادر|exit|leave/.test(q)||(/(افضل|انسب|اسرع|اقرب)/.test(q)&&/(باب|بوابه|gate)/.test(q))){runAI({k:'exit',from});return}
+ const svc=['barber','wheel','wc','med','elev'].find(k=>KEYS.find(x=>x[0]===k)[1].test(q));
+ if(svc&&DATA.facilities.some(f=>f.t===svc&&f.floor==='G')&&(floor==='G'||!DATA.facilities.some(f=>f.t===svc&&f.floor===floor))){runAI({k:'svc',t:svc,from});return}
+ const ref=sel?SECT[sel]:null,rp=ref?ref.c:KAABA,refNote=ref?`محسوب من القطاع ${L(ref)}.`:'محسوب من صحن المطاف لأنه لم يُحدَّد قطاع.';
+ const d=(x,y)=>Math.hypot(x-rp[0],y-rp[1]),F=floorName(floor),R=floorRows(floor);
+ const m=q.match(/(?:قطاع|sector)\s*([a-i])\b/i)||q.match(/^([a-i])$/i);
+ if(m){const s=secsOn(floor).find(x=>L(x)===m[1].toUpperCase()&&!(floor==='1'&&x.id==='A'));if(!s){say(`القطاع ${m[1].toUpperCase()} غير موجود في ${F}.`);return}select(s.id,true);const o=occOf(floor,s.id);
+  if(!o){say(`القطاع ${L(s)}: ${s.name}، لا توجد بيانات.`);return}const st=stateOf(o),fc=forecast(floor,s.id,30);
+  say(`القطاع ${L(s)} (${s.name}): نحو ${fmt(o.n)} شخص من سعة ${fmt(o.cap)}، الإشغال ${fmt(o.pct)}٪، ومستوى الازدحام ${lvOf(o)}. ${AGF(floor)?`اتجاه التغير: ${trendOf(floor,s.id).t}.${floor==='G'?' '+predSentence(predict(s.id)):''}`:`المتوقع بعد ٣٠ دقيقة: ${fmt(fc)}٪ (${trendTxt(o.pct,fc)}).`}${innerTxt(s.id)}`,simNote());return}
+ const gm=DATA.gates.find(g=>q.includes(norm(g.name).replace('باب ',''))||(g.num&&new RegExp('(^|\\D)'+g.num+'(\\D|$)').test(q)&&/باب|gate/.test(q)));
+ if(gm){if(floor!==gm.floor)setFloor(gm.floor);showGate(gm.id,true);focus(gm.x,gm.y,480);say(`${gm.name}${gm.num?` (رقم ${gm.num}${gm.numStatus==='ref'?'':'، يحتاج تحقق'})`:''}.`,'الموقع من دليل الإرشاد. الخريطة تحدد الموقع فقط ولا ترسم مسارًا.');return}
+ const hit=KEYS.find(([,r])=>r.test(q));
+ if(!hit){say('لم أفهم السؤال بعد.','جرّب: أين الازدحام الأعلى الآن؟ ما أقل القطاعات إشغالًا؟ أين أجد مساحة متاحة للصلاة؟ ما الوضع العام؟ متى يخف الزحام؟ أين أقرب دورة مياه؟ أو اكتب «قطاع C».');return}
+ const t=hit[0];
+ if(t==='zam'){gH.innerHTML='';say('مواقع نقاط زمزم غير محددة في هذه النسخة.','تظهر في مفتاح دليل ١٤٣٩هـ، لكن النسخة المتاحة لدينا غير واضحة، فلم نضعها على الخريطة.');return}
+ if(['high','low','summary','when','space','busy'].includes(t)&&!R.length){say(`لا توجد بيانات إشغال في ${F}.`);return}
+ if(t==='high'){const r=R.slice().sort((a,b)=>b.o.pct-a.o.pct),x=r[0];select(x.s.id,true);highlight(x.s.c[0],x.s.c[1],C[stateOf(x.o)]);
+  say(`أعلى ازدحام الآن في ${F}: القطاع ${L(x.s)} (${x.s.name}) بنسبة ${fmt(x.o.pct)}٪، نحو ${fmt(x.o.n)} شخص. يليه: ${r.slice(1,3).map(secLine).join('، ')}.`,simNote()+(stateOf(x.o)==='busy'?' يُنصح باختيار قطاع أخضر بدلًا منه.':''));return}
+ if(t==='low'){const r=R.slice().sort((a,b)=>a.o.pct-b.o.pct),x=r[0];select(x.s.id,true);highlight(x.s.c[0],x.s.c[1],C[stateOf(x.o)]);
+  say(`أقل القطاعات إشغالًا الآن في ${F}: ${r.slice(0,3).map(secLine).join('، ')}. أقترح القطاع ${L(x.s)} (${x.s.name})، ويتسع تقريبًا لـ ${fmt(Math.max(0,x.o.cap-x.o.n))} شخص إضافي.`,simNote());return}
+ if(t==='summary'&&floor==='G'){const c=counts('G'),top=R.slice().sort((a,b)=>b.o.pct-a.o.pct)[0],lo=R.slice().sort((a,b)=>a.o.pct-b.o.pct)[0];
+  say(`الوضع الآن في ${F}: ${fmt(agAlive())} شخص افتراضي (دخل ${fmt(AG.entered)} وخرج ${fmt(AG.exited)}). قطاعات تتوفر فيها مساحة: ${fmt(c.ok)}، ومزدحمة: ${fmt(c.busy)}. الأكثر ازدحامًا: ${secLine(top)}. الأكثر توفرًا: ${secLine(lo)}.`,'العدد محسوب من مواقع النقاط داخل القطاعات، بسعات تجريبية مصغرة. محاكاة برمجية فقط.');return}
+ if(t==='summary'){const n=R.reduce((a,x)=>a+x.o.n,0),cap=R.reduce((a,x)=>a+x.o.cap,0),c=counts(floor),np=nextPrayer(curMin),top=R.slice().sort((a,b)=>b.o.pct-a.o.pct)[0];
+  say(`الوضع الآن في ${F}: نحو ${fmt(n)} شخص (تقديري)، ومتوسط الإشغال ${fmt(Math.round(n/cap*100))}٪. قطاعات تتوفر فيها مساحة: ${fmt(c.ok)}، وقطاعات مزدحمة: ${fmt(c.busy)}. الأعلى: ${secLine(top)}. الصلاة القادمة: ${np.n} نحو ${hhmm(np.m)}.`,simNote());return}
+ if(t==='when'&&AGF(floor)){const ch=R.map(x=>({x,t:trendOf(floor,x.s.id)})).sort((a,b)=>a.t.d-b.t.d);const dn=ch.filter(y=>y.t.d<0);
+  say(dn.length?`في محاكاة حركة الأشخاص يتغير الإشغال لحظيًا. العدد يتناقص الآن في: ${dn.slice(0,3).map(y=>`${L(y.x.s)} ${y.x.s.name} (${y.t.t})`).join('، ')}.`:'في محاكاة حركة الأشخاص يتغير الإشغال لحظيًا، ولا يوجد تناقص واضح في آخر ٣٠ ثانية.','التوقع الزمني بالساعات متاح في الأدوار الأخرى. محاكاة برمجية فقط.');return}
+ if(t==='when'){const tgt=ref&&R.find(x=>x.s.id===ref.id);let best=null;
+  for(let dt=10;dt<=360;dt+=10){const v=tgt?forecast(floor,ref.id,dt):Math.round(R.reduce((a,x)=>a+x.o.cap*forecast(floor,x.s.id,dt)/100,0)/R.reduce((a,x)=>a+x.o.cap,0)*100);if(!best||v<best.v)best={v,dt}}
+  say(`حسب نموذج المحاكاة، يُتوقع أن يكون أخف إشغال ${tgt?`في القطاع ${L(ref)}`:`في ${F}`} خلال الساعات الست القادمة نحو ${hhmm(curMin+best.dt)} (قرابة ${fmt(best.v)}٪).`,simNote()+' التوقع تقريبي ومبني على أوقات صلاة تقريبية.');return}
+ if(t==='space'){const g=R.filter(x=>stateOf(x.o)==='ok').sort((a,b)=>d(...a.s.c)-d(...b.s.c));
+  if(g.length){const x=g[0];select(x.s.id,true);highlight(x.s.c[0],x.s.c[1],C.ok);say(`أقرب مساحة متاحة للصلاة: القطاع ${L(x.s)} (${x.s.name})، الإشغال ${fmt(x.o.pct)}٪، ويتسع تقريبًا لـ ${fmt(x.o.cap-x.o.n)} مصلٍّ إضافي.${innerTxt(x.s.id)}${g.length>1?` قطاعات خضراء أخرى: ${g.slice(1,3).map(secLine).join('، ')}.`:''}`,simNote()+' '+refNote);return}
+  const other=DATA.floors.filter(f=>f.id!==floor).flatMap(f=>floorRows(f.id).map(x=>({...x,f:f.id}))).filter(x=>stateOf(x.o)==='ok').sort((a,b)=>a.o.pct-b.o.pct)[0];
+  const lo=R.slice().sort((a,b)=>a.o.pct-b.o.pct)[0];select(lo.s.id,true);
+  say(`لا توجد قطاعات خضراء في ${F} الآن. الأقل إشغالًا هنا: ${secLine(lo)}.${other?` وفي ${floorName(other.f)} يتوفر القطاع ${L(other.s)} (${other.s.name}) بنسبة ${fmt(other.o.pct)}٪.`:''}`,simNote());return}
+ if(t==='busy'){const r=R.filter(x=>stateOf(x.o)==='busy').sort((a,b)=>b.o.pct-a.o.pct);sel=null;drawSectors();renderPanel();flyTo({...FIT});
+  if(!r.length){const top=R.slice().sort((a,b)=>b.o.pct-a.o.pct)[0];say(`لا توجد قطاعات بازدحام مرتفع في ${F} الآن. أعلى إشغال: ${secLine(top)}.`,simNote());return}
+  say(`القطاعات المزدحمة الآن في ${F}: ${r.map(secLine).join('، ')}.`,simNote());return}
+ if(t==='gate'){const g=DATA.gates.filter(g=>g.floor===floor).sort((a,b)=>d(a.x,a.y)-d(b.x,b.y))[0];if(!g){say(`لا توجد أبواب في ${floorName(floor)}؛ الأبواب في الدور الأرضي.`);return}showGate(g.id,true);focus(g.x,g.y,480);say(`أقرب باب رئيسي: ${g.name}${g.num?` (${g.num})`:''}.`,refNote);return}
+ const FL=DATA.facilities.map((f,i)=>({f,i})).filter(x=>x.f.t===t&&x.f.floor===floor).sort((a,b)=>d(a.f.x,a.f.y)-d(b.f.x,b.f.y));
+ if(!FL.length){say(`لا توجد ${CAT[t].l} محددة في ${floorName(floor)}.`);return}
+ if(!ON[t]){ON[t]=true;drawChips();drawPins()}
+ const r=showFac(FL[0].i,true);focus(r.f.x,r.f.y,480);
+ say(`أقرب ${r.f.n}: ${r.s?`في القطاع ${L(r.s)} (${r.s.name})`:'خارج القطاعات'}، ${floorName(floor)}.`,r.f.mock?'هذا موقع افتراضي تجريبي وليس موقعًا موثقًا أو فعليًا. لا يُرسم مسار.':refNote+' الموقع تقريبي ولا يُرسم مسار.');
+}
+document.getElementById('askf').addEventListener('submit',e=>{e.preventDefault();ask(document.getElementById('q').value)});
+
+
+/* ---------- RUKN AI: short-term crowd forecasting from the live simulation ----------
+   Every 0.25 s of simulation time the count in each sector is stored, with every crossing of its boundary (in / out).
+   Rate (people per second) = average of the least-squares slope of the count over the last 12 s and the net flow (in − out) over the same window.
+   Time to exceed capacity = (capacity + 1 − count) / rate. Illustrative model on simulated data only, not camera data. */
+const PW=12,ALERT_H=45,PRED={ser:{},fl:[]};let AIQ=null;
+function predReset(){AGZ.forEach(z=>PRED.ser[z]=[]);PRED.fl=[]}predReset();
+function flow(a,b){PRED.fl.push({t:AG.t||0,a,b})}
+function predSample(){const t=AG.t||0;AGZ.forEach(z=>{const s=PRED.ser[z];s.push([t,AG.counts[z]||0]);while(s.length&&s[0][0]<t-30)s.shift()});while(PRED.fl.length&&PRED.fl[0].t<t-30)PRED.fl.shift()}
+function predict(z){const o=occOf('G',z);if(!o)return null;const t=AG.t||0,s=PRED.ser[z].filter(p=>p[0]>=t-PW);
+ let slope=0,r2=0;if(s.length>=8){const n=s.length,mx=s.reduce((a,p)=>a+p[0],0)/n,my=s.reduce((a,p)=>a+p[1],0)/n;let sxy=0,sxx=0,syy=0;s.forEach(([x,y])=>{sxy+=(x-mx)*(y-my);sxx+=(x-mx)**2;syy+=(y-my)**2});slope=sxx?sxy/sxx:0;r2=sxx&&syy?sxy*sxy/(sxx*syy):0}
+ const span=s.length>1?Math.max(1,s[s.length-1][0]-s[0][0]):PW,fl=PRED.fl.filter(f=>f.t>=t-PW),inn=fl.filter(f=>f.b===z).length,out=fl.filter(f=>f.a===z).length;
+ const rate=s.length>=8?.5*slope+.5*(inn-out)/span:0,at=h=>Math.max(0,o.n+rate*PW*1.25*(1-Math.exp(-h/(PW*1.25))));/* trend effect saturates: crowd trends do not persist indefinitely */let eta=null,kind='stable';
+ if(o.n<=o.cap){if(rate>.05){eta=(o.cap+1-o.n)/rate;kind='rise'}else if(rate<-.05)kind='fall'}
+ else{kind=rate>.05?'overRise':rate<-.05?'overFall':'over';if(rate<-.05)eta=(o.n-o.cap)/(-rate)}
+ return{z,s:SECT[z],o,rate,r2,inn,out,span,eta,kind,at,conf:s.length<8?'بيانات غير كافية بعد':r2>=.6?'عالية':r2>=.3?'متوسطة':'منخفضة',pctAt:h=>Math.round(at(h)/o.cap*100)}}
+const alerts=()=>AGZ.map(predict).filter(p=>p&&p.kind==='rise'&&p.eta<=ALERT_H).sort((a,b)=>a.eta-b.eta);
+const fmt1=n=>Number((+n).toFixed(1)).toLocaleString('ar-SA');
+const sTxt=v=>{v=Math.max(1,Math.round(v));return v===1?'ثانية واحدة':v===2?'ثانيتين':v<=10?`${fmt(v)} ثوانٍ`:`${fmt(v)} ثانية`};
+const mins=v=>{v=Math.max(1,Math.round(v));return v===1?'دقيقة واحدة':v===2?'دقيقتين':v<=10?`${fmt(v)} دقائق`:`${fmt(v)} دقيقة`};
+const fem=s=>/^(توسعة|الساحة)/.test(s.name);
+const rateTxt=p=>`${p.rate>=0?'+':'−'}${fmt1(Math.abs(p.rate))} شخص في الثانية`;
+const flowTxt=p=>`دخل ${fmt(p.inn)} وخرج ${fmt(p.out)} خلال آخر ${fmt(Math.round(p.span))} ثانية`;
+function predSentence(p){if(!p)return'';const nm=p.s.name,f=fem(p.s),nc=`${fmt(p.o.n)} من ${fmt(p.o.cap)}`;
+ if(p.kind==='rise'&&p.eta>60)return `${nm} ضمن السعة (${nc})، والعدد يرتفع ببطء (${rateTxt(p)})، ولا يُتوقع تجاوز السعة خلال الدقيقة القادمة.`;
+ if(p.kind==='rise')return `توقع ذكي: من المتوقع أن ${f?'تتجاوز':'يتجاوز'} ${nm} ${f?'سعتها':'سعته'} الاستيعابية خلال ${sTxt(p.eta)}، بناءً على معدل تزايد الحشود الحالي (${rateTxt(p)}، ${flowTxt(p)}، الآن ${nc}).`;
+ if(p.kind==='overRise')return `${nm} ${f?'تجاوزت سعتها':'تجاوز سعته'} الآن (${nc}) والعدد ما زال يرتفع (${rateTxt(p)}).`;
+ if(p.kind==='overFall')return `${nm} ${f?'متجاوزة سعتها':'متجاوز سعته'} الآن (${nc})، ويُتوقع ${f?'أن تعود':'أن يعود'} ضمن السعة خلال ${sTxt(p.eta)} (${rateTxt(p)}).`;
+ if(p.kind==='over')return `${nm} ${f?'متجاوزة سعتها':'متجاوز سعته'} الآن (${nc}) والعدد مستقر تقريبًا.`;
+ return `${nm} ضمن السعة (${nc})، ${p.kind==='fall'?'والعدد يتناقص':'والعدد مستقر تقريبًا'}، ولا يُتوقع تجاوز السعة قريبًا.`}
+function predShort(z){const p=predict(z);if(!p)return'—';const r=`${p.rate>=0?'+':'−'}${fmt1(Math.abs(p.rate))}/ث`;
+ return p.kind==='rise'&&p.eta>60?`يرتفع ببطء ${r}`:p.kind==='rise'?`يرتفع ${r}، يُتوقع تجاوز السعة خلال ${sTxt(p.eta)}`:p.kind==='overFall'?`فوق السعة وينخفض ${r}، يعود خلال ${sTxt(p.eta)}`:p.kind==='overRise'?`فوق السعة ويرتفع ${r}`:p.kind==='over'?'فوق السعة ومستقر':p.kind==='fall'?`ينخفض ${r}`:'مستقر'}
+/* no automatic alerts or banners: forecasts are computed continuously and shown only when the user asks RUKN AI */
+
+/* ---------- RUKN AI: compare exits and services (distance + current crowding + predicted crowding on arrival + ETA) ----------
+   The visitor states their zone in words; nothing is tracked. Distances are straight-line on the plan with a detour factor;
+   walking speed falls in crowded sectors. The simulation runs about 10x faster than real time, so crowding "on arrival"
+   is read from the forecast at ETA/10 simulated seconds. Locations are only pinned on the map: no route is drawn. */
+const MPX=.82,WALK=1.2,ACC=10;/* MPX ≈ metres per plan unit (Mas'a 481 units ≈ 395 m) */
+const spF=p=>p<=60?1:p>=140?.3:1-(p-60)/80*.7;
+function zoneNear(x,y){let z=inSec(x,y);if(z)return z;const dx=KAABA[0]-x,dy=KAABA[1]-y,d=Math.hypot(dx,dy)||1;for(let k=8;k<=96;k+=8){z=inSec(x+dx/d*k,y+dy/d*k);if(z)return z}return null}
+const ZPAT=[['B',/توسعه المطاف/],['A',/صحن|المطاف|الطواف|الكعبه/],['E',/الملك عبدالله/],['C',/الملك فهد/],['D',/المسعي|السعي|الصفا|المروه/],['F',/الشمال/],['G',/الغرب/],['H',/الجنوب/],['I',/الشرق/]];
+function originOf(q){const lm=q.match(/(?:قطاع|sector)\s*([a-i])(?![a-z])/i);if(lm&&AGZ.includes(lm[1].toUpperCase()))return lm[1].toUpperCase();
+ let t=q;DATA.gates.forEach(g=>{t=t.split(norm(g.name)).join(' ')});const z=ZPAT.find(([,r])=>r.test(t));return z?z[0]:null}
+function trip(from,x,y,h,P){const o=SECT[from].c,x0=o[0],y0=o[1],det=from!=='A'&&crossesMataf(x0,y0,x,y)?1.45:1.25,N=16,L0=Math.hypot(x-x0,y-y0);let T=0,dist=0;
+ for(let i=0;i<N;i++){const t=(i+.5)/N,z=zoneNear(x0+(x-x0)*t,y0+(y-y0)*t),seg=L0/N*MPX*det,p=z&&P[z]?P[z].pctAt(h):60;dist+=seg;T+=seg/(WALK*spF(p))}return{dist,T}}
+function evalDest(from,x,y,P){const zd=zoneNear(x,y);let r=trip(from,x,y,0,P);const h=Math.min(60,Math.max(2,r.T/ACC));r=trip(from,x,y,h,P);
+ const pd=zd?P[zd]:null,now=pd?pd.o.pct:null,arr=pd?pd.pctAt(h):null,wait=arr!=null&&arr>100?(arr-100)*2:0;return{zd,dist:r.dist,T:r.T+wait,now,arr,h,pd}}
+const predAll=()=>Object.fromEntries(AGZ.map(z=>[z,predict(z)]));
+const rankExits=from=>{const P=predAll();return DATA.gates.filter(g=>g.floor==='G').map(g=>({g,...evalDest(from,g.x,g.y,P)})).sort((a,b)=>a.T-b.T)};
+const rankServices=(t,from)=>{const P=predAll();return DATA.facilities.map((f,i)=>({f,i})).filter(x=>[].concat(t).includes(x.f.t)&&x.f.floor==='G').map(x=>({...x,...(from?evalDest(from,x.f.x,x.f.y,P):(()=>{const zd=zoneNear(x.f.x,x.f.y),pd=zd?P[zd]:null;return{zd,pd,now:pd?pd.o.pct:null,arr:pd?pd.pctAt(3):null,T:pd?pd.pctAt(3):0,dist:null}})())})).sort((a,b)=>a.T-b.T)};
+const zn=z=>z?`${L(SECT[z])} ${SECT[z].name}`:'خارج القطاعات';
+const dot=p=>`<i class="sd" style="background:${p!=null&&p>100?C.busy:C.ok}"></i>`;
+const pc=v=>v==null?'—':fmt(v)+'٪';
+const mFmt=d=>fmt(Math.round(d/10)*10)+' م';
+const gName=g=>g.name+(g.num?` (${g.num})`:'');
+function focusBox(pts){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),w=Math.max(420,(Math.max(...xs)-Math.min(...xs))*1.5),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;focus(cx,cy,Math.min(w,1100))}
+const stamp=()=>`تحليل بيانات لحظة السؤال (${simTxt().clock}). اسأل مجددًا للحصول على تحليل محدّث. `;
+function sayH(html,meta){document.getElementById('anst').innerHTML=html;document.getElementById('ansm').textContent=stamp()+(meta||'');ans.classList.add('on')}
+const lw=w=>w.startsWith('ال')?'ل'+w.slice(1):'ل'+w;
+const SVCW={access:'المصاعد والسلالم الكهربائية',esc:'السلالم الكهربائية',barber:'الحلاقة',wc:'دورات المياه',med:'الخدمات الصحية والإسعاف',wheel:'العربات',elev:'المصاعد'};
+function runAI(Q,refresh){AIQ=Q;if(floor!=='G')setFloor('G');compute();if(Q.k==='fn')return Q.f(Q,refresh);if(Q.k==='pred')return aiPred(Q,refresh);if(Q.k==='exit')return aiExit(Q,refresh);return aiSvc(Q,refresh)}
+const updTag=(Q,key,refresh)=>{const ch=refresh&&Q.last!=null&&Q.last!==key;Q.last=key;return ch?'<div class="upd">تحدّثت التوصية مع تغيّر حركة الحشود.</div>':''};
+function aiPred(Q,refresh){const ps=AGZ.map(predict).filter(Boolean),ord={rise:0,overRise:1,overFall:2,over:3,stable:4,fall:5};
+ ps.sort((a,b)=>ord[a.kind]-ord[b.kind]||(a.eta??1e9)-(b.eta??1e9)||b.o.pct-a.o.pct);const al=ps.filter(p=>p.kind==='rise'&&p.eta<=ALERT_H),one=Q.z?predict(Q.z):null,top=one||al[0]||ps.find(p=>p.o.n>p.o.cap)||null;
+ if(top&&(!refresh||Q.last!==top.z))highlight(top.s.c[0],top.s.c[1],C.busy);if(!top)gH.innerHTML='';
+ const tag=updTag(Q,top?top.z:'',refresh);
+ sayH(`${tag}<p>${one?H(predSentence(one))+(one.kind==='rise'?'':` ${al.length?`أما الأقرب لتجاوز السعة فهو: ${H(al[0].s.name)} خلال ${sTxt(al[0].eta)}.`:''}`):al.length?H(predSentence(al[0])):`لا يُتوقع أن يتجاوز أي قطاع سعته خلال ${fmt(ALERT_H)} ثانية القادمة حسب معدل التغير الحالي.`}</p>
+ <table class="ait"><tr><th>القطاع</th><th>الآن / السعة</th><th>معدل التغير</th><th>التوقع</th></tr>${ps.map(p=>`<tr${p.z===(top&&top.z)?' class="best"':''}><td>${dot(p.o.pct)}${L(p.s)} ${H(p.s.name)}</td><td>${fmt(p.o.n)} / ${fmt(p.o.cap)}</td><td>${p.rate>=0?'+':'−'}${fmt1(Math.abs(p.rate))}/ث</td><td>${H(predShort(p.z))}</td></tr>`).join('')}</table>
+ <div class="why"><b>كيف حُسب التوقع</b>من عدد الأشخاص داخل كل قطاع كل ربع ثانية خلال آخر ${fmt(PW)} ثانية: ميل تغيّر العدد، ومعدل الدخول والخروج عبر حدود القطاع، ثم الزمن المتبقي حتى تجاوز السعة = (السعة + ١ − العدد الحالي) ÷ المعدل. ثقة التوقع${top?` للقطاع ${L(top.s)}`:''}: ${top?predict(top.z).conf:'—'}.</div>`,
+ 'يظهر التحليل عند سؤالك فقط. الثواني بزمن المحاكاة، والبيانات تجريبية وليست من كاميرات.');
+ if(!refresh){CTX.zone=top?top.z:CTX.zone;chips(['ما القطاعات المتوقع أن تصبح مزدحمة خلال ١٠ ثوانٍ؟','ما أكثر منطقة يُتوقع أن تتجاوز سعتها؟','هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟'])}}
+function aiExit(Q,refresh){const from=Q.from,mode=Q.mode||'best';
+ if(!refresh){CTX.last={k:'exit',mode,needs:true};if(from)CTX.origin=from}
+ const gl=x=>`<b>${H(gName(x.g))}</b>`,others=['ما أقرب بوابة؟','أي بوابة أقل ازدحامًا؟','هل توجد بوابة أبعد قليلًا لكنها أسرع؟','ما أفضل بوابة للخروج؟'];
+ if(!from&&mode!=='calm'){AIQ=null;gH.innerHTML='';say('في أي منطقة أنت الآن؟ أحتاجها لأقارن المسافة ووقت الوصول إلى كل بوابة.','اختر منطقتك أو اكتبها، مثل: «أنا في صحن المطاف». لا نحدد موقعك تلقائيًا.');chips(ZCHIPS);return}
+ if(!from){const P=predAll(),RR=DATA.gates.filter(g=>g.floor==='G').map(g=>{const zd=zoneNear(g.x,g.y),pd=zd?P[zd]:null;return{g,zd,now:pd?pd.o.pct:null,arr:pd?pd.pctAt(5):null}}).sort((a,b)=>(a.arr??999)-(b.arr??999)),b=RR[0];
+  if(!refresh||Q.last!==b.g.id){if(!ON.gate){ON.gate=true;drawChips();drawPins()}showGate(b.g.id,true);if(!refresh)focus(b.g.x,b.g.y,520)}const tag=updTag(Q,b.g.id,refresh);
+  sayH(`${tag}<p>أقل البوابات ازدحامًا الآن: ${gl(b)}، والمنطقة المؤدية إليه (${zn(b.zd)}) ${b.arr>100?'مزدحمة أيضًا لكنها الأخف':'ضمن السعة'} (${pc(b.now)} الآن، ${pc(b.arr)} متوقع بعد ثوانٍ). لم تذكر منطقتك، لذلك قارنت الازدحام فقط.</p><table class="ait"><tr><th>الباب</th><th>ازدحام المنطقة المؤدية: الآن ← قريبًا</th></tr>${RR.map(x=>`<tr${x===b?' class="best"':''}><td>${H(gName(x.g))}</td><td>${dot(x.arr)}${pc(x.now)} ← ${pc(x.arr)}</td></tr>`).join('')}</table>${why('رتبت الأبواب الستة حسب نسبة إشغال المنطقة المؤدية إلى كل باب الآن والمتوقعة خلال ثوانٍ، من معدل الدخول والخروج. اذكر منطقتك لأضيف المسافة ووقت الوصول.')}`,'لا يُرسم مسار. بيانات محاكاة تجريبية.');
+  if(!refresh)chips(ZCHIPS.map(z=>z+' وأريد الخروج'));return}
+ const RR=rankExits(from),b=RR[0],n=RR.slice().sort((x,y)=>x.dist-y.dist)[0],cm=RR.slice().sort((x,y)=>(x.arr??999)-(y.arr??999))[0];
+ const pick=mode==='near'?n:mode==='calm'?cm:b;
+ if(!refresh||Q.last!==pick.g.id){if(!ON.gate){ON.gate=true;drawChips();drawPins()}showGate(pick.g.id,true);if(!refresh)focusBox([SECT[from].c,[pick.g.x,pick.g.y],[n.g.x,n.g.y]])}
+ const tag=updTag(Q,pick.g.id,refresh),fromTxt=`من ${H(SECT[from].name)}`,zone=x=>`المنطقة المؤدية إليه (${zn(x.zd)}) ${x.arr>100?'يُتوقع أن تتجاوز سعتها':'ضمن السعة'} (${pc(x.now)} الآن، ${pc(x.arr)} متوقع عند الوصول)`;let t;
+ if(mode==='near')t=`أقرب بوابة إليك ${fromTxt}: ${gl(n)} (نحو ${mFmt(n.dist)})، و${zone(n)}. ${b!==n?`لكن الأسرع وصولًا الآن ${gl(b)}: نحو ${mins(b.T/60)} مقابل ${mins(n.T/60)}.`:'وهو أيضًا الأسرع وصولًا الآن، نحو '+mins(n.T/60)+'.'}`;
+ else if(mode==='calm')t=`أقل البوابات ازدحامًا الآن ${fromTxt}: ${gl(cm)}، و${zone(cm)}. يبعد نحو ${mFmt(cm.dist)} والوصول نحو ${mins(cm.T/60)}.${cm!==b?` أما الأسرع وصولًا من منطقتك فهو ${gl(b)} (نحو ${mins(b.T/60)}).`:''}`;
+ else if(mode==='farfast')t=b!==n?`نعم: ${gl(b)} أبعد قليلًا (نحو ${mFmt(b.dist)} مقابل ${mFmt(n.dist)} لأقرب بوابة ${gl(n)})، لكنه أسرع في الوصول حاليًا: نحو ${mins(b.T/60)} مقابل ${mins(n.T/60)}، لأن ${zone(n)}.`:`لا حاليًا: أقرب بوابة ${gl(n)} هي أيضًا الأسرع وصولًا (نحو ${mins(n.T/60)})، لأن ${zone(n)}.`;
+ else if(b===n)t=`أفضل بوابة للخروج ${fromTxt} الآن: ${gl(b)}. هو الأقرب (نحو ${mFmt(b.dist)})، و${zone(b)}. الوصول المتوقع: نحو ${mins(b.T/60)}.`;
+ else t=`${gl(n)} هو الأقرب (نحو ${mFmt(n.dist)})، لكن مستوى الازدحام عنده ${n.arr>100?'مرتفع':'أعلى'}: ${zone(n)}. أقترح ${gl(b)} الأبعد قليلًا (نحو ${mFmt(b.dist)})، لأن الوقت المتوقع للوصول إليه أقل: نحو ${mins(b.T/60)} مقابل ${mins(n.T/60)}.`;
+ sayH(`${tag}<p>${t}</p><table class="ait"><tr><th>الباب</th><th>المسافة</th><th>ازدحام المنطقة المؤدية: الآن ← عند الوصول</th><th>الوصول</th></tr>${RR.map(x=>`<tr${x===pick?' class="best"':''}><td>${H(gName(x.g))}</td><td>${mFmt(x.dist)}</td><td>${dot(x.arr)}${pc(x.now)} ← ${pc(x.arr)}</td><td>${mins(x.T/60)}</td></tr>`).join('')}</table>
+ ${why(`قارن RUKN AI ${fmt(RR.length)} أبواب ${fromTxt} حسب: المسافة التقديرية، وازدحام المنطقة المؤدية إلى كل باب الآن، والازدحام المتوقع عند الوصول من معدل التغير الحالي، والوقت التقديري للوصول (تقل سرعة المشي في القطاعات المزدحمة، ويُضاف وقت انتظار إذا كانت المنطقة متجاوزة لسعتها).`)}`,
+ 'المسافات والأوقات تقريبية، ولا يُرسم مسار. لا نحدد موقعك؛ نعتمد المنطقة التي ذكرتها. بيانات محاكاة تجريبية.');
+ if(!refresh)chips(others.filter(c=>!(mode==='near'&&/أقرب/.test(c))&&!(mode==='calm'&&/أقل/.test(c))&&!(mode==='farfast'&&/أبعد/.test(c))&&!(mode==='best'&&/أفضل/.test(c))))}
+function aiSvc(Q,refresh){const{t,from}=Q,RR=rankServices(t,from),w=SVCW[Array.isArray(t)?'access':t]||CAT[t].l;if(!refresh){CTX.last={k:'svc',t,needs:true};if(from)CTX.origin=from}if(!RR.length){AIQ=null;say(`لا توجد مواقع ${w} محددة في الدور الأرضي.`);return}
+ const b=RR[0],n=from?RR.slice().sort((x,y)=>x.dist-y.dist)[0]:null,mock=RR.some(x=>x.f.mock);
+ if(!refresh||Q.last!==b.i){[].concat(t).forEach(k=>{if(!ON[k]){ON[k]=true}});drawChips();drawPins();showFac(b.i,true);if(!refresh)focusBox(from?[SECT[from].c,[b.f.x,b.f.y]]:[[b.f.x,b.f.y]])}
+ const tag=updTag(Q,b.i,refresh);let s1;
+ if(!from)s1=`أنسب موقع ${lw(w)} الآن من حيث الازدحام: <b>${H(b.f.n)}</b> في ${zn(b.zd)} (${pc(b.now)} الآن). لم تذكر منطقتك، فرتّبت المواقع حسب الازدحام فقط؛ اذكر منطقتك (مثل: أنا في الساحة الغربية) لأقارن المسافة ووقت الوصول.`;
+ else if(b===n)s1=`أنسب موقع ${lw(w)}: <b>${H(b.f.n)}</b> في ${zn(b.zd)}. هو الأقرب إليك (نحو ${mFmt(b.dist)})، والمنطقة حوله ${b.arr>100?'مزدحمة':'ضمن السعة'} (${pc(b.now)} الآن، ${pc(b.arr)} متوقع عند الوصول)، والوصول نحو ${mins(b.T/60)}.`;
+ else s1=`يوجد موقع ${lw(w)} في ${zn(b.zd)} أقل ازدحامًا حاليًا (${pc(b.now)} الآن، ${pc(b.arr)} متوقع عند الوصول)، وقد يكون خيارًا أفضل من الموقع الأقرب إليك في ${zn(n.zd)} (نحو ${mFmt(n.dist)}، والمنطقة حوله ${pc(n.arr)} متوقع عند الوصول). الوصول إلى المقترح نحو ${mins(b.T/60)} مقابل ${mins(n.T/60)} للأقرب.`;
+ sayH(`${tag}<p>${s1}</p><table class="ait"><tr><th>الموقع</th>${from?'<th>المسافة</th>':''}<th>الازدحام حوله: الآن ← ${from?'عند الوصول':'قريبًا'}</th>${from?'<th>الوصول</th>':''}</tr>${RR.slice(0,6).map(x=>`<tr${x===b?' class="best"':''}><td>${zn(x.zd)}</td>${from?`<td>${mFmt(x.dist)}</td>`:''}<td>${dot(x.arr)}${pc(x.now)} ← ${pc(x.arr)}</td>${from?`<td>${mins(x.T/60)}</td>`:''}</tr>`).join('')}</table>
+ <div class="why"><b>سبب التوصية</b>${from?`قارن RUKN AI ${fmt(RR.length)} مواقع من ${SECT[from].name} حسب القرب، والازدحام في المنطقة المحيطة بكل موقع الآن وعند الوصول، والوقت المتوقع للوصول. الموقع المقترح ليس بالضرورة الأقرب إذا كان الأقرب مزدحمًا.`:`رُتبت ${fmt(RR.length)} مواقع حسب الازدحام المتوقع في المنطقة المحيطة بكل منها.`}</div>`,
+ (mock?'مواقع الحلاقة افتراضية تجريبية وليست مواقع موثقة. ':'المواقع تقريبية من دليل الإرشاد. ')+'الموقع المقترح مثبت على الخريطة، ولا يُرسم مسار. لا نحدد موقعك؛ نعتمد المنطقة التي ذكرتها. بيانات محاكاة تجريبية.');
+ if(!refresh)chips(from?['ما أفضل بوابة للخروج؟','أين أجد مساحة متاحة للصلاة؟','ما أقل القطاعات ازدحامًا؟']:ZCHIPS)}
+
+/* ---------- RUKN AI conversation layer ----------
+   Understands differently worded Arabic questions through keyword intents, keeps the context of the conversation
+   (the zone last discussed, the zone the visitor said they are in, a pending "show it on the map", alternatives),
+   and builds every answer from the live simulation numbers (counts, capacities, rates, forecasts). No tracking, no routes. */
+const CTX={zone:null,origin:null,pend:null,alt:[],last:null,chips:[]};
+const DEF_CHIPS=['أين أجد مساحة متاحة للصلاة؟','ما أقل القطاعات ازدحامًا؟','ما أفضل بوابة للخروج؟','أين أجد أقرب دورات مياه؟','أين أستطيع حلاقة شعري؟','ما توقعات الازدحام؟','أين أجد خدمة الكراسي المتحركة؟'];
+const ZCHIPS=['أنا في صحن المطاف','أنا في توسعة الملك عبدالله','أنا في توسعة الملك فهد','أنا في الساحة الغربية'];
+const NOTE='تحليل لبيانات محاكاة تجريبية تتغير لحظيًا، وليست من كاميرات. لا نحدد موقعك ولا نرسم مسارات.';
+function chips(list){CTX.chips=list;document.getElementById('asug').innerHTML=list.map(c=>`<button type="button" data-aq="${H(c)}">${H(c)}</button>`).join('')}
+document.getElementById('asug').addEventListener('click',e=>{const b=e.target.closest('[data-aq]');if(!b)return;document.getElementById('q').value=b.dataset.aq;ask(b.dataset.aq)});
+const why=t=>`<div class="why"><b>سبب التوصية</b>${t}</div>`;
+const AD=x=>x.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function secsIn(q){const a=AD(q),m=a.match(/(\d+)\s*(ث|ثانيه|ثواني|ثوان|sec|s(?![a-z]))/);if(m)return +m[1];const k=a.match(/(\d+)\s*دقيق/);if(k)return +k[1]*60;
+ for(const[w,v]of[['خمس',5],['عشر',10],['عشرين',20],['ثلاثين',30]])if(new RegExp('(^|\\s)'+w+'\\s*(ث|ثانيه|ثواني|ثوان)').test(q))return v;if(/(^|\s)دقيقه/.test(q))return 60;return null}
+const ZP2=[['B',/توسعه المطاف|توسعه الطواف/],['A',/صحن المطاف|(^|\s)(ال)?صحن(?=\s|$|[؟?،])|المطاف|الطواف|حول الكعبه/],['E',/عبد ?الله/],['C',/فهد/],['D',/المسعي|مسعي|السعي|الصفا|المروه/],['F',/الشمال/],['G',/الغرب/],['H',/الجنوب/],['I',/الشرق/]];
+function zonesIn(q){let t=' '+q+' ';DATA.gates.forEach(g=>{t=t.split(norm(g.name)).join(' ')});const out=[];
+ for(const m of t.matchAll(/(?:قطاع|sector)\s*([a-i])(?![a-z])/gi)){const z=m[1].toUpperCase();if(AGZ.includes(z))out.push([m.index,z])}
+ ZP2.forEach(([z,r])=>{const m=t.match(r);if(m){out.push([m.index,z]);t=t.slice(0,m.index)+' '.repeat(m[0].length)+t.slice(m.index+m[0].length)}});
+ return[...new Set(out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]))]}
+const W=w=>new RegExp('(^|\\s)('+w+')(?=\\s|$|[؟?!.،,])');
+const thisZone=q=>/(هذه|هذا|هذي|نفس) (المنطقه|القطاع|المكان|التوسعه|الساحه)/.test(q)||W('هنا|فيها|فيه|عندها|عنده').test(q);
+const pz=z=>predict(z);
+const lvW=p=>p.o.n>p.o.cap?'مرتفع (تجاوز السعة)':p.o.pct>=85?'قريب من السعة':p.o.pct>=50?'متوسط':'منخفض';
+const trW=p=>p.rate>.15?'يتزايد':p.rate<-.15?'يتناقص':'مستقر تقريبًا';
+const zl=p=>`${H(p.s.name)} (${fmt(p.o.n)} من ${fmt(p.o.cap)}، ${fmt(p.o.pct)}٪)`;
+const selG=()=>floor==='G'&&sel&&AGZ.includes(sel)?sel:null;
+function pinZone(z){const s=SECT[z];highlight(s.c[0],s.c[1],C[stateOf(occOf('G',z))])}
+function showZone(z){select(z,true);pinZone(z)}
+function live(f,extra){runAI({k:'fn',f,...(extra||{})},false)}
+function rankZones(from,excl){const P=predAll();return AGZ.filter(z=>!excl.includes(z)).map(z=>{const p=P[z],T=from&&from!==z?trip(from,p.s.c[0],p.s.c[1],0,P).T:0;return{p,T,sc:p.pctAt(10)+(p.rate>.15?10:0)+T/20}}).sort((a,b)=>a.sc-b.sc)}
+function nearFac(t,z){const c=SECT[z].c;return DATA.facilities.filter(f=>f.t===t&&f.floor==='G').map(f=>({f,d:Math.hypot(f.x-c[0],f.y-c[1])*MPX*1.25,zd:zoneNear(f.x,f.y)})).sort((a,b)=>a.d-b.d)[0]}
+function newTurn(raw){const lg=document.getElementById('alog'),uq=document.getElementById('auq'),at=document.getElementById('anst');
+ if(ans.classList.contains('on')&&at.textContent.trim()){const pa=((at.querySelector('p')||at).textContent||'').trim(),sh=pa.length>150?pa.slice(0,150)+'…':pa;
+  lg.insertAdjacentHTML('beforeend',`${uq.textContent?`<p class="lq">${H(uq.textContent)}</p>`:''}<p class="la">${H(sh)}</p>`);while(lg.children.length>4)lg.firstElementChild.remove()}
+ uq.textContent=raw;chips([]);document.getElementById('ansm').textContent=''}
+function welcome(){document.getElementById('alog').innerHTML='';document.getElementById('auq').textContent='';
+ sayH('<p>أهلًا بك في المسجد الحرام. أنا <b>RUKN AI</b>، أحلل ازدحام القطاعات لحظيًا وأساعدك في اختيار مكان الصلاة، وبوابة الخروج، وأقرب الخدمات. اسألني بأسلوبك، أو اختر سؤالًا:</p>',NOTE);chips(DEF_CHIPS)}
+document.getElementById('q').addEventListener('focus',()=>{if(!ans.classList.contains('on'))welcome()});
+
+/* answers built from the live simulation */
+function aiSpace(Q,refresh){const from=Q.from,cand=rankZones(from,['D']).filter(x=>x.p.at(10)<x.p.o.cap);
+ if(!refresh)CTX.last={k:'fn',f:aiSpace,needs:true};
+ if(!cand.length){const lo=rankZones(from,['D'])[0].p;CTX.zone=lo.z;CTX.alt=[];CTX.pend=()=>live(aiZoneShow,{z:lo.z});
+  sayH(`<p>كل مناطق الصلاة ممتلئة تقريبًا الآن. أقلها ازدحامًا ${zl(lo)}، والعدد ${trW(lo)}. هل ترغب في معرفة موقعها على الخريطة؟</p>${why('لا يوجد قطاع يُتوقع أن يبقى ضمن سعته خلال ١٠ ثوانٍ، فاخترت الأقل إشغالًا.')}`,NOTE);if(!refresh)chips(['نعم، اعرضها على الخريطة','هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟']);return}
+ const b=cand[0].p;CTX.zone=b.z;CTX.alt=cand.slice(1).map(x=>x.p.z);CTX.pend=()=>live(aiZoneShow,{z:b.z});const tag=updTag(Q,b.z,refresh),f=fem(b.s);
+ sayH(`${tag}<p>توجد مساحة متاحة في <b>${H(b.s.name)}</b>، ومستوى الازدحام ${f?'فيها':'فيه'} ${lvW(b)} حاليًا (${fmt(b.o.n)} من ${fmt(b.o.cap)} شخص، ${fmt(b.o.pct)}٪)، والعدد ${trW(b)}. هل ترغب في معرفة موقع${f?'ها':'ه'} على الخريطة؟</p>
+ ${why(`${f?'تتسع':'يتسع'} الآن لنحو ${fmt(b.o.cap-b.o.n)} مصلٍّ إضافي، والإشغال المتوقع بعد ١٠ ثوانٍ ${fmt(b.pctAt(10))}٪${from&&from!==b.z?`، والوصول من ${H(SECT[from].name)} نحو ${mins(cand[0].T/60)}`:''}. ${cand.length>1?`بدائل ضمن السعة: ${cand.slice(1,3).map(x=>zl(x.p)).join('، ')}.`:''} استبعدت المسعى لأنه مخصص للسعي.`)}`,NOTE);
+ if(!refresh)chips(['نعم، اعرضها على الخريطة','ما البديل؟','هل سيزداد الازدحام فيها؟','ما أفضل مكان للصلاة لمستخدم الكرسي المتحرك؟'])}
+function aiZoneShow(Q,refresh){const p=pz(Q.z),f=fem(p.s);if(!refresh){showZone(Q.z);CTX.zone=Q.z}else if(Q.last!==Q.z)pinZone(Q.z);Q.last=Q.z;
+ sayH(`<p>${Q.alt?'البديل المقترح':'هذا موقع'} <b>${H(p.s.name)}</b> على الخريطة (العلامة المحددة). الإشغال الآن ${fmt(p.o.n)} من ${fmt(p.o.cap)} (${fmt(p.o.pct)}٪)، ومستوى الازدحام ${lvW(p)}، والعدد ${trW(p)}.</p>${why(H(predSentence(p)))}`,NOTE);
+ if(!refresh)chips(['هل سيزداد الازدحام فيها؟','ما أفضل بوابة للخروج منها؟','ما البديل؟'])}
+function altNext(){let z=null;while(CTX.alt.length&&!z){const c=CTX.alt.shift();if(c!==CTX.zone)z=c}
+ if(!z){const r=rankZones(CTX.origin,['D',CTX.zone].filter(Boolean));z=r[0].p.z;CTX.alt=r.slice(1).map(x=>x.p.z)}
+ CTX.pend=null;live(aiZoneShow,{z,alt:true})}
+function aiStatus(Q,refresh){const p=pz(Q.z),nm=H(p.s.name),f=fem(p.s);if(!refresh||Q.last!==Q.z)pinZone(Q.z);Q.last=Q.z;CTX.zone=Q.z;CTX.pend=()=>live(aiZoneShow,{z:Q.z});
+ const lead=p.o.n>p.o.cap?`نعم، ${nm} ${f?'مزدحمة':'مزدحم'} حاليًا: ${fmt(p.o.n)} شخص من سعة ${fmt(p.o.cap)} (${fmt(p.o.pct)}٪)، أي فوق السعة بـ${fmt(p.o.n-p.o.cap)} شخص.`
+  :p.o.pct>=85?`${nm} ضمن ${f?'سعتها':'سعته'} لكن ${f?'قريبة':'قريب'} من الامتلاء: ${fmt(p.o.n)} من ${fmt(p.o.cap)} (${fmt(p.o.pct)}٪).`
+  :`لا، ${nm} ${f?'ليست مزدحمة':'ليس مزدحمًا'} حاليًا: ${fmt(p.o.n)} من ${fmt(p.o.cap)} (${fmt(p.o.pct)}٪)، ${f?'وتتسع':'ويتسع'} لنحو ${fmt(p.o.cap-p.o.n)} شخص إضافي.`;
+ sayH(`<p>${lead} العدد ${trW(p)} (${rateTxt(p)}).</p>${why(`${H(predSentence(p))} حُسب من عدد الأشخاص داخل حدود القطاع مقارنة بسعته التجريبية، ومن الدخول والخروج خلال آخر ${fmt(PW)} ثانية.`)}`,NOTE);
+ if(!refresh)chips(['هل سيزداد الازدحام فيها؟','هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟','ما البديل الأقل ازدحامًا؟'])}
+function first12(z){const t=AG.t||0,sr=PRED.ser[z].filter(p=>p[0]>=t-PW);return sr.length?sr[0][1]:null}
+function aiTrend(Q,refresh){const p=pz(Q.z),nm=H(p.s.name),n0=first12(Q.z);if(!refresh||Q.last!==Q.z)pinZone(Q.z);Q.last=Q.z;CTX.zone=Q.z;
+ const ch=n0==null?'':`من ${fmt(n0)} إلى ${fmt(p.o.n)} شخص خلال آخر ${fmt(PW)} ثانية (دخل ${fmt(p.inn)} وخرج ${fmt(p.out)})`;
+ const lead=p.rate<-.15?`نعم، بدأ الازدحام يخف في ${nm}: انخفض العدد ${ch}.${p.kind==='overFall'?` ويُتوقع أن يعود ضمن السعة خلال ${sTxt(p.eta)}.`:''}`
+  :p.rate>.15?`لا، الازدحام في ${nm} ما زال يتزايد: ارتفع العدد ${ch}.`:`الازدحام في ${nm} مستقر تقريبًا: ${ch||'لا تغيّر يُذكر'}.`;
+ sayH(`<p>${lead} الحالة الآن: ${lvW(p)} (${fmt(p.o.pct)}٪ من السعة).</p>${why(`${H(predSentence(p))}`)}`,NOTE);
+ if(!refresh)chips(['هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟','متى يُتوقع أن تتجاوز سعتها؟','ما أقل القطاعات ازدحامًا؟'])}
+function aiPredZone(Q,refresh){const p=pz(Q.z),nm=H(p.s.name),f=fem(p.s);if(!refresh||Q.last!==Q.z)pinZone(Q.z);Q.last=Q.z;CTX.zone=Q.z;
+ const a10=Math.round(p.at(10)),a30=Math.round(p.at(30));
+ const lead=p.rate>.15?`نعم، يُتوقع أن يزداد الازدحام في ${nm}: العدد الآن ${fmt(p.o.n)} من ${fmt(p.o.cap)}، والمتوقع نحو ${fmt(a10)} بعد ١٠ ثوانٍ و${fmt(a30)} بعد ٣٠ ثانية.`
+  :p.rate<-.15?`لا، يُتوقع أن يخف الازدحام في ${nm}: العدد الآن ${fmt(p.o.n)} من ${fmt(p.o.cap)}، والمتوقع نحو ${fmt(a10)} بعد ١٠ ثوانٍ.`
+  :`لا يُتوقع تغير كبير في ${nm}: العدد ${fmt(p.o.n)} من ${fmt(p.o.cap)} ومستقر تقريبًا.`;
+ sayH(`<p>${lead}</p>${why(`${H(predSentence(p))} ثقة التوقع: ${p.conf}. التوقع من معدل تغير العدد ومن الدخول والخروج عبر حدود القطاع خلال آخر ${fmt(PW)} ثانية.`)}`,'الثواني بزمن المحاكاة. '+NOTE);
+ if(!refresh)chips(['متى يُتوقع أن تتجاوز سعتها؟','هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟','ما البديل؟'])}
+function aiWhen(Q,refresh){const p=pz(Q.z);if(!refresh||Q.last!==Q.z)pinZone(Q.z);Q.last=Q.z;CTX.zone=Q.z;
+ sayH(`<p>${H(predSentence(p).replace('توقع ذكي: ',''))}</p>${why(`الزمن المتبقي = (السعة + ١ − العدد الحالي) ÷ معدل الزيادة. المعدل الآن ${rateTxt(p)}، وثقة التوقع ${p.conf}.`)}`,'الثواني بزمن المحاكاة. '+NOTE);
+ if(!refresh)chips(['هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟','ما أقل القطاعات ازدحامًا؟','ما أفضل بوابة للخروج؟'])}
+function aiMost(Q,refresh){const ps=AGZ.map(pz),r=ps.filter(p=>p.kind==='rise').sort((a,b)=>a.eta-b.eta),near=ps.filter(p=>p.o.n<=p.o.cap).sort((a,b)=>b.o.pct-a.o.pct),top=r[0]||near[0]||ps[0];
+ if(!refresh||Q.last!==top.z)pinZone(top.z);Q.last=top.z;CTX.zone=top.z;
+ sayH(`<p>${r.length?`أكثر منطقة يُتوقع أن تتجاوز سعتها: <b>${H(top.s.name)}</b>، خلال ${sTxt(top.eta)} تقريبًا (${fmt(top.o.n)} من ${fmt(top.o.cap)}، ${rateTxt(top)}).${r.filter(p=>p.eta<=90).length>1?` تليها: ${r.filter(p=>p.eta<=90).slice(1,3).map(p=>`${H(p.s.name)} (${sTxt(p.eta)})`).join('، ')}.`:''}`:`لا يوجد قطاع يتجه الآن لتجاوز سعته. الأقرب إلى سعته: ${zl(top)}، والعدد ${trW(top)}.`}</p>${why('رتبت القطاعات التي يتزايد فيها العدد حسب الزمن المتوقع حتى تجاوز السعة، من معدل التغير الحالي.')}`,'الثواني بزمن المحاكاة. '+NOTE);
+ if(!refresh)chips(['هل الأفضل الانتظار أم التوجه إلى منطقة أخرى؟','ما توقعات الازدحام؟','ما أقل القطاعات ازدحامًا؟'])}
+function aiWithin(Q,refresh){const N=Q.n,ps=AGZ.map(pz),l=ps.filter(p=>p.kind==='rise'&&p.eta<=N).sort((a,b)=>a.eta-b.eta),ov=ps.filter(p=>p.o.n>p.o.cap);
+ const top=l[0]||null;if(top&&(!refresh||Q.last!==top.z))pinZone(top.z);if(!top&&!refresh)gH.innerHTML='';Q.last=top?top.z:'';if(top)CTX.zone=top.z;
+ sayH(`<p>${l.length?`خلال ${sTxt(N)} يُتوقع أن ${l.length>1?'تصبح هذه القطاعات مزدحمة':'يصبح هذا القطاع مزدحمًا'}: ${l.map(p=>`<b>${H(p.s.name)}</b> (بعد نحو ${sTxt(p.eta)}، الآن ${fmt(p.o.n)} من ${fmt(p.o.cap)})`).join('، ')}.`:`لا يُتوقع أن يتجاوز أي قطاع إضافي سعته خلال ${sTxt(N)}.`}${ov.length?` المتجاوزة لسعتها الآن: ${ov.map(p=>H(p.s.name)).join('، ')}.`:''}</p>${why('التوقع من معدل تغير عدد الأشخاص في كل قطاع، ومن الدخول والخروج عبر حدوده خلال آخر ١٢ ثانية.')}`,'الثواني بزمن المحاكاة. '+NOTE);
+ if(!refresh)chips(['ما أكثر منطقة يُتوقع أن تتجاوز سعتها؟','ما أقل القطاعات ازدحامًا؟','أين أجد مساحة متاحة للصلاة؟'])}
+function aiWait(Q,refresh){const z=Q.z;if(!refresh)CTX.last={k:'fn',f:aiWait,needs:true};
+ if(!z){AIQ=null;say('في أي منطقة أنت الآن؟ سأقارن بين البقاء فيها والانتقال إلى منطقة أخرى.','لا نحدد موقعك تلقائيًا.');chips(ZCHIPS);return}
+ const p=pz(z),nm=H(p.s.name),soon=p.kind==='rise'&&p.eta<=30;let t,key=z;
+ if(p.o.n<=p.o.cap&&!soon){t=`لا حاجة للانتقال: ${nm} ضمن السعة الآن (${fmt(p.o.n)} من ${fmt(p.o.cap)})، والعدد ${trW(p)}. البقاء هو الخيار الأفضل حاليًا.`;if(!refresh||Q.last!==z)pinZone(z)}
+ else if(p.kind==='overFall'&&p.eta<=40){t=`الأفضل الانتظار قليلًا: ${nm} فوق السعة الآن (${fmt(p.o.n)} من ${fmt(p.o.cap)})، لكن العدد يتناقص، ويُتوقع أن يعود ضمن السعة خلال ${sTxt(p.eta)}.`;if(!refresh||Q.last!==z)pinZone(z)}
+ else{const r=rankZones(z,['D',z]).filter(x=>x.p.at(10)<x.p.o.cap),a=r[0];
+  if(!a){t=`${nm} مزدحم، لكن المناطق الأخرى ممتلئة أيضًا، فالانتظار أفضل حاليًا.`}
+  else{key=a.p.z;if(!refresh||Q.last!==key)pinZone(key);CTX.zone=key;CTX.pend=()=>live(aiZoneShow,{z:key});
+   t=`الأفضل التوجه إلى <b>${H(a.p.s.name)}</b>: ${nm} ${p.o.n>p.o.cap?'فوق السعة':`يُتوقع أن يتجاوز سعته خلال ${sTxt(p.eta)}`} والعدد ${trW(p)}، بينما ${zl(a.p)} والعدد ${trW(a.p)}، والوصول إليها نحو ${mins(a.T/60)}.`}}
+ const tag=updTag(Q,key,refresh);
+ sayH(`${tag}<p>${t}</p>${why(`قارنت بين حالة ${nm} الآن واتجاهها (${rateTxt(p)}) وبين المناطق الأخرى ضمن السعة، مع وقت الوصول التقريبي إليها.`)}`,NOTE);
+ if(!refresh)chips(['نعم، اعرضها على الخريطة','ما أفضل بوابة للخروج؟','أين أجد مساحة متاحة للصلاة؟'])}
+function aiCompare(Q,refresh){const[a,b]=Q.zs.map(pz),from=Q.from&&!Q.zs.includes(Q.from)?Q.from:null,P=predAll(),T=p=>from?trip(from,p.s.c[0],p.s.c[1],0,P).T:0,sc=p=>p.pctAt(15)+(p.rate>.15?8:0)+T(p)/20;
+ const[x,y]=sc(a)<=sc(b)?[a,b]:[b,a];if(!refresh||Q.last!==x.z)pinZone(x.z);const tag=updTag(Q,x.z,refresh);CTX.zone=x.z;CTX.alt=[y.z];
+ sayH(`${tag}<p>أنصحك بـ<b>${H(x.s.name)}</b>: الإشغال ${fem(x.s)?'فيها':'فيه'} ${fmt(x.o.pct)}٪ (${fmt(x.o.n)} من ${fmt(x.o.cap)}) والعدد ${trW(x)}، مقابل ${fmt(y.o.pct)}٪ في ${H(y.s.name)} (${fmt(y.o.n)} من ${fmt(y.o.cap)}) والعدد ${trW(y)}.${from?` والوصول ${fem(x.s)?'إليها':'إليه'} من ${H(SECT[from].name)} نحو ${mins(T(x)/60)}.`:''}</p>
+ ${why(`قارنت بين المنطقتين حسب نسبة الإشغال الآن، والاتجاه خلال آخر ${fmt(PW)} ثانية، والإشغال المتوقع بعد ١٥ ثانية (${fmt(x.pctAt(15))}٪ مقابل ${fmt(y.pctAt(15))}٪)${from?'، ووقت الوصول من منطقتك':''}.`)}`,NOTE);
+ if(!refresh)chips(['هل سيزداد الازدحام فيها؟','ما أفضل بوابة للخروج منها؟','أين أجد مساحة متاحة للصلاة؟'])}
+function aiList(Q,refresh){const ps=AGZ.map(pz);let r,lead,col;
+ if(Q.mode==='low'){r=ps.sort((a,b)=>a.o.pct-b.o.pct).slice(0,3);lead='أقل القطاعات ازدحامًا الآن'}
+ else if(Q.mode==='high'){r=ps.sort((a,b)=>b.o.pct-a.o.pct).slice(0,3);lead='أكثر القطاعات ازدحامًا الآن'}
+ else{r=ps.filter(p=>p.rate>.15).sort((a,b)=>b.rate-a.rate).slice(0,4);lead='يتزايد الازدحام الآن في'}
+ const top=r[0];if(top&&(!refresh||Q.last!==top.z))pinZone(top.z);if(!top&&!refresh)gH.innerHTML='';const tag=updTag(Q,top?top.z:'',refresh);
+ if(top){CTX.zone=top.z;CTX.alt=r.slice(1).map(p=>p.z);CTX.pend=()=>live(aiZoneShow,{z:top.z})}
+ sayH(`${tag}<p>${r.length?`${lead}: ${r.map((p,i)=>`${fmt(i+1)}) ${zl(p)}${Q.mode==='rise'?`، ${rateTxt(p)}`:''}`).join('، ')}.`:'لا يوجد قطاع يتزايد فيه العدد بوضوح الآن؛ الأعداد مستقرة أو تتناقص.'}</p>${why(Q.mode==='rise'?'رُتبت حسب معدل زيادة العدد خلال آخر ١٢ ثانية (الدخول ناقص الخروج).':'رُتبت حسب نسبة الإشغال: عدد الأشخاص داخل القطاع ÷ سعته التجريبية.')}`,NOTE);
+ if(!refresh)chips(Q.mode==='high'?['ما البديل الأقل ازدحامًا؟','ما توقعات الازدحام؟','ما أفضل بوابة للخروج؟']:['هل سيزداد الازدحام فيها؟','أين أجد مساحة متاحة للصلاة؟','ما أفضل بوابة للخروج؟'])}
+function aiEasy(Q,refresh){const from=Q.from,r=rankZones(from,['A','D']).filter(x=>x.p.at(10)<x.p.o.cap),a=(r[0]||rankZones(from,['A','D'])[0]).p;
+ if(!refresh||Q.last!==a.z)pinZone(a.z);const tag=updTag(Q,a.z,refresh);CTX.zone=a.z;CTX.alt=r.slice(1).map(x=>x.p.z);
+ const lift=nearFac('elev',a.z),wh=nearFac('wheel',a.z),pray=Q.pray;
+ sayH(`${tag}<p>${pray?`أقترح <b>${H(a.s.name)}</b> للصلاة باستخدام الكرسي المتحرك`:`أسهل منطقة للحركة الآن: <b>${H(a.s.name)}</b>`}: الإشغال ${fmt(a.o.pct)}٪ (${fmt(a.o.n)} من ${fmt(a.o.cap)})، ${fem(a.s)?'وتتسع':'ويتسع'} لنحو ${fmt(Math.max(0,a.o.cap-a.o.n))} شخص إضافي، والعدد ${trW(a)}.</p>
+ ${why(`اخترت الأقل كثافة بين التوسعات والساحات، لأن الحركة أسهل كلما قلت الكثافة. استبعدت صحن المطاف والمسعى لأن فيهما طوافًا وسعيًا مستمرين.${wh?` أقرب مقر للعربات: في ${zn(wh.zd)} (نحو ${mFmt(wh.d)}).`:''}${lift?` أقرب مصعد: في ${zn(lift.zd)} (نحو ${mFmt(lift.d)}).`:''} لا تتضمن بيانات النموذج الممرات المخصصة لذوي الإعاقة، لذلك بُني الترشيح على الكثافة وقرب الخدمات فقط.`)}`,NOTE);
+ if(!refresh)chips(['أين أقرب مصعد؟','أين أجد خدمة الكراسي المتحركة؟','هل سيزداد الازدحام فيها؟'])}
+function zamzam(){gH.innerHTML='';say('مواقع نقاط ماء زمزم غير متوفرة في بيانات هذا النموذج، لذلك لا أستطيع تحديدها على الخريطة.','تظهر في دليل ١٤٣٩هـ، لكن النسخة المتاحة غير واضحة، فلم نضع مواقع غير مؤكدة.');chips(['أين أجد أقرب دورات مياه؟','أين أجد مساحة متاحة للصلاة؟'])}
+
+/* router: picks the intent, fills in the zone from the question or from the conversation, then answers from live data */
+function ask(raw){const r=String(raw).trim();if(!r)return;const q=norm(r);newTurn(r);compute();AIQ=null;
+ const has=re=>re.test(q),zs=zonesIn(q),sg=selG(),zz=zs[0]||(thisZone(q)?(CTX.zone||sg):null),meO=has(/(^|\s)(انا|احنا|نحن|موجود|موجوده|اني)(\s|$)/)&&zs.length>0;
+ if(meO)CTX.origin=zs[0];
+ const from=zs[0]||CTX.origin||sg,gateNamed=DATA.gates.some(g=>q.includes(norm(g.name)));
+ if(has(/^(مرحبا|السلام|اهلا|هلا|صباح|مساء|hi|hello)/)&&q.length<25){welcome();return}
+ if(has(/شكر|جزاك|يعطيك|thank/)){say('العفو، في خدمتك. هل تحتاج شيئًا آخر؟');chips(DEF_CHIPS.slice(0,4));return}
+ if(((has(/^(نعم|ايوه|اكيد|تمام|طيب|بلي|yes|ok|اوكي)(\s|$|[،,!.])/)||has(/^(اي|ايه)[!.؟]?$/))||(has(/(اعرض|ارني|وريني|حدد|اظهر).*(الخريطه|موقع)|علي الخريطه/)&&!zs.length))&&CTX.pend){const f=CTX.pend;CTX.pend=null;f();return}
+ if(has(/^(لا|لا شكرا)[!.؟]?$/)){say('حسنًا. اسألني متى احتجت.');chips(DEF_CHIPS.slice(0,4));return}
+ if(has(/بديل|غيرها|غيره|خيار اخر|منطقه اخري|مكان اخر|التالي/)&&!has(/انتظر|الانتظار/)){altNext();return}
+ if(has(/زمزم|ماء الشرب|مياه الشرب|اشرب/)){zamzam();return}
+ if(meO&&zs.length===1&&CTX.last&&CTX.last.needs&&q.replace(/(انا|احنا|نحن|موجود|موجوده|اني|في|عند|قرب|الان|حاليا|صحن|المطاف|توسعه|الملك|عبد ?الله|فهد|الساحه|الغربيه|الشرقيه|الشماليه|الجنوبيه|المسعي|قطاع [a-i]|[\s،.؟?])/gi,'').length<3){runAI({...CTX.last,from:zs[0],z:zs[0],last:null});return}
+ if(has(/انتظر|الانتظار/)&&has(/توجه|اتوجه|اروح|انتقل|اذهب|منطقه|مكان|ام/)){live(aiWait,{z:zz||from});return}
+ if(gateNamed&&!has(/خروج|اخرج|مخرج|افضل|اسرع|اقل|اقرب|ابعد|زحم|زدح/)){oldAsk(r);if(!CTX.chips.length)chips(['ما أفضل بوابة للخروج؟','أي بوابة أقل ازدحامًا؟']);return}
+ if(has(/خروج|اخرج|مخرج|اغادر|exit|leave/)||has(/(باب|بوابه|ابواب|بوابات|gate)/)){const ef=has(/(^|\s)(منها|منه)(\s|$|[؟?])/)&&CTX.zone?CTX.zone:from,mode=has(/ابعد|اسرع/)?'farfast':has(/(اقل|اخف|اهدا).*(زحم|زدح)|(زحم|زدح).*(اقل|اخف)|اقل ازدحام/)?'calm':has(/اقرب/)?'near':'best';runAI({k:'exit',from:ef,mode});return}
+ if(has(/كرسي|كراسي|متحرك|اعاقه|معاق|مسن|كبار السن|كبير السن|عكاز/)&&has(/صلا|اصلي|مكان|منطقه/)){live(aiEasy,{from,pray:true});return}
+ if(has(/(اسهل|سهل|مريح|مريحه|ايسر).*(حركه|تنقل|مشي)|(الحركه|التنقل|المشي).*(اسهل|سهل|ايسر)/)){live(aiEasy,{from});return}
+ const svc=has(/حلاق|احلق|حلق|شعر|barber/)?'barber':has(/مصعد|مصاعد|اسانسير|lift|elevator/)&&has(/سلم|سلالم|درج/)?['elev','esc']:has(/مصعد|مصاعد|اسانسير|lift|elevator/)?'elev':has(/سلم|سلالم|درج|وسيله وصول|escalator/)?['elev','esc']:has(/كرسي|كراسي|عربه|عربات|متحرك|wheelchair/)?'wheel':has(/صحي|طبي|اسعاف|هلال|مستشفي|عياده|دكتور|طبيب|clinic|medical/)?'med':has(/دوره|دورات|حمام|وضوء|توضا|toilet|wc|restroom/)?'wc':null;
+ if(svc){runAI({k:'svc',t:svc,from});return}
+ const N=secsIn(q),pw=/توقع|متوقع|يتوقع|تنبؤ|تنبا|سيتجاوز|يتجاوز|تتجاوز|ستتجاوز|سيصبح|ستصبح|تصبح|يصبح|سيزداد|سيزيد|ستزيد|ستزداد|سيمتلئ|ستمتلئ|خلال/;
+ if(has(/متي/)&&has(/يتجاوز|تتجاوز|يمتلئ|تمتلئ|يزدحم|تزدحم|سعت/)){zz?live(aiWhen,{z:zz}):live(aiMost);return}
+ if(N&&has(pw)){live(aiWithin,{n:N});return}
+ if(has(/اكثر|اعلي|اقرب|اول/)&&has(/تتجاوز|يتجاوز|تجاوز|ستتجاوز|سيتجاوز/)){live(aiMost);return}
+ if(has(pw)&&zz){live(aiPredZone,{z:zz});return}
+ if(has(pw)){runAI({k:'pred'});return}
+ if(zs.length>=2){live(aiCompare,{zs:zs.slice(0,2),from:CTX.origin});return}
+ if(zz&&has(/يخف|خف|بدا|ينخفض|انخفض|يقل|تحسن|يهدا|هدا|هدي|تراجع/)){live(aiTrend,{z:zz});return}
+ if(has(/يتزايد|يزداد|يزيد|يرتفع|تزايد|ازدياد|سيزداد/)){zz?live(aiPredZone,{z:zz}):live(aiList,{mode:'rise'});return}
+ const onG=floor==='G';
+ if(has(/صلا|اصلي|مساحه|مكان متاح|مكان فاضي|مكانا|مكان/)&&onG){live(aiSpace,{from});return}
+ if(has(/اقل|اخف|ادني|افضي|هادي|اهدا/)&&onG){live(aiList,{mode:'low'});return}
+ if(has(/(اكثر|اعلي|اشد|اكبر).*(زحم|زدح|اشغال|كثاف|crowd)|(زحم|زدح|اشغال|كثاف).*(اكثر|اعلي|اشد)/)&&onG){live(aiList,{mode:'high'});return}
+ if(meO&&zs.length===1){CTX.zone=zs[0];live(aiStatus,{z:zs[0]});return}
+ if(zz&&onG&&!has(/قطاع [a-i]$/)){live(aiStatus,{z:zz});return}
+ if(zz&&onG){live(aiStatus,{z:zz});return}
+ oldAsk(r);if(!CTX.chips.length)chips(DEF_CHIPS.slice(0,4))}
+
+/* RUKN AI answers are snapshots: computed once when the question is asked and never re-rendered automatically (the map keeps updating) */
+
+/* hooks for later: RUKN AI and approved occupancy feeds */
+window.RUKN={data:DATA,setOccupancy:(f,id,pct)=>setOcc(f,id,pct),ask,select,setFloor,
+ setCapacity:(id,n)=>{AGM.caps[id]=n;compute();paintOcc();livePanel()},ai:{predict,alerts,rankExits,rankServices,originOf:q=>originOf(norm(q))},
+ sim:{setTime:m=>{stopDemo();simMin=m;tick()},live:()=>{stopDemo();simMin=null;tick()},pctAt,forecast,cells:(f,id)=>({cells:cellsOf(f,id),pcts:cellPcts(f,id)}),step:()=>{liveStep();tick()},agents:AG,surge,monitors:MONS,up:UPF,band:BAND,advance:sec=>{for(let i=0;i<sec*20;i++){stepAgents(.05);upStep(.05);if(i%5===4){countAgents();upCount()}if(i%100===99){snapHist();upHist()}}if(UPF[floor])UPF[floor].list.forEach(a=>{a.el.setAttribute('cx',a.x.toFixed(1));a.el.setAttribute('cy',a.y.toFixed(1))});countAgents();countMons();compute();paintOcc();livePanel();AG.list.forEach(a=>{a.el.setAttribute('cx',a.x.toFixed(1));a.el.setAttribute('cy',a.y.toFixed(1))});},resetAgents:()=>{initAgents();compute();drawSectors();place();livePanel()}}};
+
+for(let i=0;i<12;i++)liveStep();balance(0);drawMons();initAgents();Object.keys(FT).filter(f=>f!=='G').forEach(upInit);upCount();countMons();compute();drawFloors();drawChips();drawAll();
+setInterval(()=>{if(!demo&&!paused){liveStep();tick()}},LIVE_MS);
+setInterval(showAgo,1000);
+requestAnimationFrame(agLoop);
+}
+</script>
+</body>
+</html>
